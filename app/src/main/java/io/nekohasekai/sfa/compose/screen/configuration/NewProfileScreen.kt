@@ -1,5 +1,7 @@
+
 package io.nekohasekai.sfa.compose.screen.configuration
 
+import android.content.ClipboardManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -88,7 +89,6 @@ fun NewProfileScreen(
         }
     }
 
-    // File picker launcher
     val filePickerLauncher =
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.GetContent(),
@@ -97,17 +97,18 @@ fun NewProfileScreen(
                 val fileName =
                     context.contentResolver.query(it, null, null, null, null)?.use { cursor ->
                         val nameIndex = cursor.getColumnIndexOrThrow("_display_name")
-                        cursor.moveToFirst()
-                        cursor.getString(nameIndex)
+                        if (cursor.moveToFirst()) {
+                            cursor.getString(nameIndex)
+                        } else {
+                            null
+                        }
                     }
                 viewModel.setImportUri(it, fileName)
             }
         }
 
-    // Error dialog state
     var showErrorDialog by remember { mutableStateOf(false) }
 
-    // Handle success
     LaunchedEffect(uiState.isSuccess, uiState.createdProfile) {
         if (uiState.isSuccess) {
             uiState.createdProfile?.let { profile ->
@@ -116,14 +117,12 @@ fun NewProfileScreen(
         }
     }
 
-    // Show error dialog when there's an error message
     LaunchedEffect(uiState.errorMessage) {
         if (uiState.errorMessage != null) {
             showErrorDialog = true
         }
     }
 
-    // Error dialog
     if (showErrorDialog) {
         SelectableMessageDialog(
             title = stringResource(R.string.error_title),
@@ -146,8 +145,7 @@ fun NewProfileScreen(
                     )
                 }
             },
-            colors =
-            TopAppBarDefaults.topAppBarColors(
+            colors = TopAppBarDefaults.topAppBarColors(
                 containerColor = MaterialTheme.colorScheme.surface,
             ),
         )
@@ -157,8 +155,7 @@ fun NewProfileScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
-            modifier =
-            Modifier
+            modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(scaffoldPadding)
@@ -166,11 +163,10 @@ fun NewProfileScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // Profile Name
+            // Profile name
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors =
-                CardDefaults.cardColors(
+                colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
                 ),
             ) {
@@ -183,6 +179,7 @@ fun NewProfileScreen(
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
+
                     OutlinedTextField(
                         value = uiState.name,
                         onValueChange = viewModel::updateName,
@@ -202,11 +199,10 @@ fun NewProfileScreen(
                 }
             }
 
-            // Profile Type Selection
+            // Profile type selection
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors =
-                CardDefaults.cardColors(
+                colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
                 ),
             ) {
@@ -222,20 +218,20 @@ fun NewProfileScreen(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy((-1).dp), // Overlap borders
+                        horizontalArrangement = Arrangement.spacedBy((-1).dp),
                     ) {
                         OutlinedButton(
-                            onClick = { viewModel.updateProfileType(ProfileType.Local) },
+                            onClick = {
+                                viewModel.updateProfileType(ProfileType.Local)
+                            },
                             modifier = Modifier.weight(1f),
-                            shape =
-                            RoundedCornerShape(
+                            shape = RoundedCornerShape(
                                 topStart = 12.dp,
                                 bottomStart = 12.dp,
                                 topEnd = 0.dp,
                                 bottomEnd = 0.dp,
                             ),
-                            colors =
-                            if (uiState.profileType == ProfileType.Local) {
+                            colors = if (uiState.profileType == ProfileType.Local) {
                                 ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -243,8 +239,7 @@ fun NewProfileScreen(
                             } else {
                                 ButtonDefaults.outlinedButtonColors()
                             },
-                            border =
-                            BorderStroke(
+                            border = BorderStroke(
                                 1.dp,
                                 if (uiState.profileType == ProfileType.Local) {
                                     MaterialTheme.colorScheme.primary
@@ -255,18 +250,19 @@ fun NewProfileScreen(
                         ) {
                             Text(stringResource(R.string.profile_type_local))
                         }
+
                         OutlinedButton(
-                            onClick = { viewModel.updateProfileType(ProfileType.Remote) },
+                            onClick = {
+                                viewModel.updateProfileType(ProfileType.Remote)
+                            },
                             modifier = Modifier.weight(1f),
-                            shape =
-                            RoundedCornerShape(
+                            shape = RoundedCornerShape(
                                 topStart = 0.dp,
                                 bottomStart = 0.dp,
                                 topEnd = 12.dp,
                                 bottomEnd = 12.dp,
                             ),
-                            colors =
-                            if (uiState.profileType == ProfileType.Remote) {
+                            colors = if (uiState.profileType == ProfileType.Remote) {
                                 ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -274,8 +270,7 @@ fun NewProfileScreen(
                             } else {
                                 ButtonDefaults.outlinedButtonColors()
                             },
-                            border =
-                            BorderStroke(
+                            border = BorderStroke(
                                 1.dp,
                                 if (uiState.profileType == ProfileType.Remote) {
                                     MaterialTheme.colorScheme.primary
@@ -290,7 +285,7 @@ fun NewProfileScreen(
                 }
             }
 
-            // Local Profile Options
+            // Local profile options
             AnimatedVisibility(
                 visible = uiState.profileType == ProfileType.Local,
                 enter = fadeIn() + expandVertically(),
@@ -298,8 +293,7 @@ fun NewProfileScreen(
             ) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors =
-                    CardDefaults.cardColors(
+                    colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.3f),
                     ),
                 ) {
@@ -315,20 +309,20 @@ fun NewProfileScreen(
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy((-1).dp), // Overlap borders
+                            horizontalArrangement = Arrangement.spacedBy((-1).dp),
                         ) {
                             OutlinedButton(
-                                onClick = { viewModel.updateProfileSource(ProfileSource.CreateNew) },
+                                onClick = {
+                                    viewModel.updateProfileSource(ProfileSource.CreateNew)
+                                },
                                 modifier = Modifier.weight(1f),
-                                shape =
-                                RoundedCornerShape(
+                                shape = RoundedCornerShape(
                                     topStart = 12.dp,
                                     bottomStart = 12.dp,
                                     topEnd = 0.dp,
                                     bottomEnd = 0.dp,
                                 ),
-                                colors =
-                                if (uiState.profileSource == ProfileSource.CreateNew) {
+                                colors = if (uiState.profileSource == ProfileSource.CreateNew) {
                                     ButtonDefaults.buttonColors(
                                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -336,8 +330,7 @@ fun NewProfileScreen(
                                 } else {
                                     ButtonDefaults.outlinedButtonColors()
                                 },
-                                border =
-                                BorderStroke(
+                                border = BorderStroke(
                                     1.dp,
                                     if (uiState.profileSource == ProfileSource.CreateNew) {
                                         MaterialTheme.colorScheme.secondary
@@ -354,18 +347,19 @@ fun NewProfileScreen(
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(stringResource(R.string.profile_source_create_new))
                             }
+
                             OutlinedButton(
-                                onClick = { viewModel.updateProfileSource(ProfileSource.Import) },
+                                onClick = {
+                                    viewModel.updateProfileSource(ProfileSource.Import)
+                                },
                                 modifier = Modifier.weight(1f),
-                                shape =
-                                RoundedCornerShape(
+                                shape = RoundedCornerShape(
                                     topStart = 0.dp,
                                     bottomStart = 0.dp,
                                     topEnd = 12.dp,
                                     bottomEnd = 12.dp,
                                 ),
-                                colors =
-                                if (uiState.profileSource == ProfileSource.Import) {
+                                colors = if (uiState.profileSource == ProfileSource.Import) {
                                     ButtonDefaults.buttonColors(
                                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -373,8 +367,7 @@ fun NewProfileScreen(
                                 } else {
                                     ButtonDefaults.outlinedButtonColors()
                                 },
-                                border =
-                                BorderStroke(
+                                border = BorderStroke(
                                     1.dp,
                                     if (uiState.profileSource == ProfileSource.Import) {
                                         MaterialTheme.colorScheme.secondary
@@ -397,13 +390,77 @@ fun NewProfileScreen(
                             visible = uiState.profileSource == ProfileSource.Import,
                         ) {
                             Column(
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                OutlinedCard(
-                                    onClick = { filePickerLauncher.launch("*/*") },
+                                Text(
+                                    text = "Paste VLESS / Trojan links or sing-box JSON",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+
+                                OutlinedTextField(
+                                    value = uiState.rawConfigText,
+                                    onValueChange = viewModel::updateConfigText,
                                     modifier = Modifier.fillMaxWidth(),
-                                    border =
-                                    BorderStroke(
+                                    label = {
+                                        Text("Configuration text")
+                                    },
+                                    placeholder = {
+                                        Text("vless://...\ntrojan://...\n\nor JSON configuration")
+                                    },
+                                    minLines = 5,
+                                    maxLines = 10,
+                                    isError = uiState.importError != null,
+                                )
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Button(
+                                        onClick = {
+                                            val clipboard = context.getSystemService(
+                                                ClipboardManager::class.java,
+                                            )
+                                            val pastedText = clipboard
+                                                ?.primaryClip
+                                                ?.takeIf { it.itemCount > 0 }
+                                                ?.getItemAt(0)
+                                                ?.coerceToText(context)
+                                                ?.toString()
+
+                                            if (!pastedText.isNullOrBlank()) {
+                                                viewModel.updateConfigText(pastedText)
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Text("Paste from clipboard")
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = {
+                                            viewModel.updateConfigText("")
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        enabled = uiState.rawConfigText.isNotEmpty(),
+                                    ) {
+                                        Text("Clear text")
+                                    }
+                                }
+
+                                Text(
+                                    text = "You can paste one or multiple supported links, or a complete JSON configuration.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+
+                                OutlinedCard(
+                                    onClick = {
+                                        filePickerLauncher.launch("*/*")
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    border = BorderStroke(
                                         1.dp,
                                         if (uiState.importError != null) {
                                             MaterialTheme.colorScheme.error
@@ -413,8 +470,7 @@ fun NewProfileScreen(
                                     ),
                                 ) {
                                     Row(
-                                        modifier =
-                                        Modifier
+                                        modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(16.dp),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -423,18 +479,16 @@ fun NewProfileScreen(
                                         Icon(
                                             Icons.Default.FileUpload,
                                             contentDescription = null,
-                                            tint =
-                                            if (uiState.importError != null) {
-                                                MaterialTheme.colorScheme.error
-                                            } else {
-                                                MaterialTheme.colorScheme.primary
-                                            },
+                                            tint = MaterialTheme.colorScheme.primary,
                                         )
+
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = uiState.importFileName ?: stringResource(R.string.profile_import_file),
+                                                text = uiState.importFileName
+                                                    ?: stringResource(R.string.profile_import_file),
                                                 style = MaterialTheme.typography.bodyMedium,
                                             )
+
                                             if (uiState.importFileName != null) {
                                                 Text(
                                                     text = stringResource(R.string.group_selected_title),
@@ -445,12 +499,12 @@ fun NewProfileScreen(
                                         }
                                     }
                                 }
+
                                 uiState.importError?.let { error ->
                                     Text(
                                         text = error,
                                         color = MaterialTheme.colorScheme.error,
                                         style = MaterialTheme.typography.bodySmall,
-                                        modifier = Modifier.padding(start = 16.dp),
                                     )
                                 }
                             }
@@ -459,7 +513,7 @@ fun NewProfileScreen(
                 }
             }
 
-            // Remote Profile Options
+            // Remote profile options
             AnimatedVisibility(
                 visible = uiState.profileType == ProfileType.Remote,
                 enter = fadeIn() + expandVertically(),
@@ -467,8 +521,7 @@ fun NewProfileScreen(
             ) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors =
-                    CardDefaults.cardColors(
+                    colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.3f),
                     ),
                 ) {
@@ -486,6 +539,7 @@ fun NewProfileScreen(
                                 tint = MaterialTheme.colorScheme.tertiary,
                                 modifier = Modifier.size(20.dp),
                             )
+
                             Text(
                                 text = stringResource(R.string.remote_configuration),
                                 style = MaterialTheme.typography.titleSmall,
@@ -521,6 +575,7 @@ fun NewProfileScreen(
                                 text = stringResource(R.string.profile_auto_update),
                                 style = MaterialTheme.typography.bodyLarge,
                             )
+
                             Switch(
                                 checked = uiState.autoUpdate,
                                 onCheckedChange = viewModel::updateAutoUpdate,
@@ -531,11 +586,17 @@ fun NewProfileScreen(
                             OutlinedTextField(
                                 value = uiState.autoUpdateInterval.toString(),
                                 onValueChange = viewModel::updateAutoUpdateInterval,
-                                label = { Text(stringResource(R.string.profile_auto_update_interval)) },
-                                supportingText = { Text(stringResource(R.string.profile_auto_update_interval_minimum_hint)) },
+                                label = {
+                                    Text(stringResource(R.string.profile_auto_update_interval))
+                                },
+                                supportingText = {
+                                    Text(stringResource(R.string.profile_auto_update_interval_minimum_hint))
+                                },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Number,
+                                ),
                             )
                         }
                     }
@@ -544,22 +605,22 @@ fun NewProfileScreen(
         }
 
         Surface(
-            modifier =
-            Modifier
+            modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 3.dp,
         ) {
             Box(
-                modifier =
-                Modifier
+                modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = scaffoldPadding.calculateBottomPadding())
                     .padding(16.dp),
             ) {
                 Button(
-                    onClick = { viewModel.validateAndCreateProfile() },
+                    onClick = {
+                        viewModel.validateAndCreateProfile()
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !uiState.isSaving,
                 ) {
