@@ -1,3 +1,4 @@
+
 package io.nekohasekai.sfa.compose.screen.configuration
 
 import android.content.Context
@@ -9,6 +10,7 @@ import io.nekohasekai.sfa.R
 import io.nekohasekai.sfa.database.Profile
 import io.nekohasekai.sfa.database.ProfileManager
 import io.nekohasekai.sfa.database.TypedProfile
+import io.nekohasekai.sfa.utils.HTTPClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -17,237 +19,297 @@ import java.util.Date
 class ProfileImportHandler(private val context: Context) {
     sealed class ImportResult {
         data class Success(val profile: Profile) : ImportResult()
-
         data class Error(val message: String) : ImportResult()
     }
 
     sealed class QRCodeParseResult {
         data class RemoteProfile(val name: String, val host: String, val url: String) : QRCodeParseResult()
-
         data class LocalProfile(val name: String) : QRCodeParseResult()
-
         data class Error(val message: String) : QRCodeParseResult()
     }
 
     sealed class QRSParseResult {
         data class Success(val name: String) : QRSParseResult()
-
         data class Error(val message: String) : QRSParseResult()
     }
 
     sealed class UriParseResult {
         data class Success(val name: String) : UriParseResult()
-
         data class Error(val message: String) : UriParseResult()
     }
 
-    suspend fun importFromUri(uri: Uri): ImportResult = withContext(Dispatchers.IO) {
-        try {
-            val data =
-                context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: return@withContext ImportResult.Error(context.getString(R.string.error_empty_file))
+    private fun normalizeAndValidate(raw: String): String {
+        val config = ShareLinkParser.convert(raw)
+        Libbox.checkConfig(config)
 
-            // Get the filename from the URI
-            val filename = getFileNameFromUri(uri)
+        if (!Libbox.hasTunInbound(config)) {
+            throw IllegalStateException(
+                "Configuration has no valid TUN inbound."
+            )
+        }
 
-            // Try to detect if it's a JSON configuration file
-            val dataString = String(data)
-            if (isJsonConfiguration(dataString)) {
-                // It's a JSON configuration, import it directly as a local profile
-                return@withContext importJsonConfiguration(dataString, filename)
-            }
+        return config
+    }
 
-            // Try to decode as ProfileContent (the old way)
-            val content =
-                try {
-                    Libbox.decodeProfileContent(data)
-                } catch (e: Exception) {
-                    return@withContext ImportResult.Error(
-                        context.getString(R.string.error_decode_profile, e.message),
+    suspend fun importFromUri(uri: Uri): ImportResult =
+        withContext(Dispatchers.IO) {
+            try {
+                val data = context.contentResolver
+                    .openInputStream(uri)
+                    ?.use { it.readBytes() }
+                    ?: return@withContext ImportResult.Error(
+                        context.getString(R.string.error_empty_file)
+                    )
+
+                val filename = getFileNameFromUri(uri)
+                val dataString = String(data)
+
+                if (
+                    isJsonConfiguration(dataString) ||
+                    isShareLinkText(dataString)
+                ) {
+                    return@withContext importTextConfiguration(
+                        dataString,
+                        filename
                     )
                 }
 
-            importProfile(content)
-        } catch (e: Exception) {
-            ImportResult.Error(e.message ?: "Unknown error")
-        }
-    }
+                val content = try {
+                    Libbox.decodeProfileContent(data)
+                } catch (e: Exception) {
+                    return@withContext ImportResult.Error(
+                        context.getString(
+                            R.string.error_decode_profile,
+                            e.message
+                        )
+                    )
+                }
 
-    suspend fun parseUri(uri: Uri): UriParseResult = withContext(Dispatchers.IO) {
-        try {
-            val data =
-                context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: return@withContext UriParseResult.Error(context.getString(R.string.error_empty_file))
-
-            val filename = getFileNameFromUri(uri)
-            val dataString = String(data)
-
-            if (isJsonConfiguration(dataString)) {
-                return@withContext UriParseResult.Success(name = filename)
+                importProfile(content)
+            } catch (e: Exception) {
+                ImportResult.Error(e.message ?: "Unknown error")
             }
+        }
 
-            val content =
-                try {
+    suspend fun parseUri(uri: Uri): UriParseResult =
+        withContext(Dispatchers.IO) {
+            try {
+                val data = context.contentResolver
+                    .openInputStream(uri)
+                    ?.use { it.readBytes() }
+                    ?: return@withContext UriParseResult.Error(
+                        context.getString(R.string.error_empty_file)
+                    )
+
+                val filename = getFileNameFromUri(uri)
+                val dataString = String(data)
+
+                if (
+                    isJsonConfiguration(dataString) ||
+                    isShareLinkText(dataString)
+                ) {
+                    return@withContext UriParseResult.Success(filename)
+                }
+
+                val content = try {
                     Libbox.decodeProfileContent(data)
                 } catch (e: Exception) {
                     return@withContext UriParseResult.Error(
-                        context.getString(R.string.error_decode_profile, e.message),
-                    )
-                }
-
-            UriParseResult.Success(name = content.name)
-        } catch (e: Exception) {
-            UriParseResult.Error(e.message ?: "Unknown error")
-        }
-    }
-
-    suspend fun parseQRCode(data: String): QRCodeParseResult = withContext(Dispatchers.IO) {
-        try {
-            // Check if it's a sing-box remote profile import link
-            if (data.startsWith("sing-box://import-remote-profile")) {
-                try {
-                    val profileInfo = Libbox.parseRemoteProfileImportLink(data)
-                    return@withContext QRCodeParseResult.RemoteProfile(
-                        name = profileInfo.name,
-                        host = profileInfo.host,
-                        url = profileInfo.url,
-                    )
-                } catch (e: Exception) {
-                    return@withContext QRCodeParseResult.Error(
-                        context.getString(R.string.error_decode_profile, e.message),
-                    )
-                }
-            }
-
-            // Check if it's a direct URL
-            if (data.startsWith("http://") || data.startsWith("https://")) {
-                val profileName = extractProfileNameFromUrl(data)
-                return@withContext QRCodeParseResult.RemoteProfile(
-                    name = profileName,
-                    host = extractHostFromUrl(data),
-                    url = data,
-                )
-            }
-
-            // Try to decode as profile content
-            val content =
-                try {
-                    Libbox.decodeProfileContent(data.toByteArray())
-                } catch (e: Exception) {
-                    return@withContext QRCodeParseResult.Error(
-                        context.getString(R.string.error_decode_profile, e.message),
-                    )
-                }
-
-            return@withContext QRCodeParseResult.LocalProfile(name = content.name)
-        } catch (e: Exception) {
-            QRCodeParseResult.Error(e.message ?: "Unknown error")
-        }
-    }
-
-    suspend fun importFromQRCode(data: String): ImportResult = withContext(Dispatchers.IO) {
-        try {
-            // Check if it's a sing-box remote profile import link
-            if (data.startsWith("sing-box://import-remote-profile")) {
-                try {
-                    val profileInfo = Libbox.parseRemoteProfileImportLink(data)
-                    return@withContext importRemoteProfile(profileInfo.name, profileInfo.url)
-                } catch (e: Exception) {
-                    return@withContext ImportResult.Error(
-                        context.getString(R.string.error_decode_profile, e.message),
-                    )
-                }
-            }
-
-            // Check if it's a URL or direct profile content
-            if (data.startsWith("http://") || data.startsWith("https://")) {
-                // Handle remote profile URL
-                val profileName = extractProfileNameFromUrl(data)
-                importRemoteProfile(profileName, data)
-            } else {
-                // Try to decode as profile content
-                val content =
-                    try {
-                        Libbox.decodeProfileContent(data.toByteArray())
-                    } catch (e: Exception) {
-                        return@withContext ImportResult.Error(
-                            context.getString(R.string.error_decode_profile, e.message),
+                        context.getString(
+                            R.string.error_decode_profile,
+                            e.message
                         )
-                    }
+                    )
+                }
+
+                UriParseResult.Success(content.name)
+            } catch (e: Exception) {
+                UriParseResult.Error(e.message ?: "Unknown error")
+            }
+        }
+
+    suspend fun parseQRCode(data: String): QRCodeParseResult =
+        withContext(Dispatchers.IO) {
+            try {
+                if (data.startsWith("sing-box://import-remote-profile")) {
+                    val info = Libbox.parseRemoteProfileImportLink(data)
+
+                    return@withContext QRCodeParseResult.RemoteProfile(
+                        name = info.name,
+                        host = info.host,
+                        url = info.url
+                    )
+                }
+
+                if (
+                    data.startsWith("http://") ||
+                    data.startsWith("https://")
+                ) {
+                    return@withContext QRCodeParseResult.RemoteProfile(
+                        name = extractProfileNameFromUrl(data),
+                        host = extractHostFromUrl(data),
+                        url = data
+                    )
+                }
+
+                if (
+                    isJsonConfiguration(data) ||
+                    isShareLinkText(data)
+                ) {
+                    return@withContext QRCodeParseResult.LocalProfile(
+                        "Imported Profile"
+                    )
+                }
+
+                val content = Libbox.decodeProfileContent(
+                    data.toByteArray()
+                )
+
+                QRCodeParseResult.LocalProfile(content.name)
+            } catch (e: Exception) {
+                QRCodeParseResult.Error(e.message ?: "Unknown error")
+            }
+        }
+
+    suspend fun importFromQRCode(data: String): ImportResult =
+        withContext(Dispatchers.IO) {
+            try {
+                if (data.startsWith("sing-box://import-remote-profile")) {
+                    val info = Libbox.parseRemoteProfileImportLink(data)
+                    return@withContext importRemoteProfile(
+                        info.name,
+                        info.url
+                    )
+                }
+
+                if (
+                    data.startsWith("http://") ||
+                    data.startsWith("https://")
+                ) {
+                    return@withContext importRemoteProfile(
+                        extractProfileNameFromUrl(data),
+                        data
+                    )
+                }
+
+                if (
+                    isJsonConfiguration(data) ||
+                    isShareLinkText(data)
+                ) {
+                    return@withContext importTextConfiguration(
+                        data,
+                        "Imported Profile"
+                    )
+                }
+
+                val content = Libbox.decodeProfileContent(
+                    data.toByteArray()
+                )
+
                 importProfile(content)
-            }
-        } catch (e: Exception) {
-            ImportResult.Error(e.message ?: "Unknown error")
-        }
-    }
-
-    suspend fun parseQRSData(data: ByteArray): QRSParseResult = withContext(Dispatchers.IO) {
-        try {
-            val content = try {
-                Libbox.decodeProfileContent(data)
             } catch (e: Exception) {
-                return@withContext QRSParseResult.Error(
-                    context.getString(R.string.error_decode_profile, e.message),
+                ImportResult.Error(e.message ?: "Unknown error")
+            }
+        }
+
+    suspend fun parseQRSData(data: ByteArray): QRSParseResult =
+        withContext(Dispatchers.IO) {
+            try {
+                val content = Libbox.decodeProfileContent(data)
+                QRSParseResult.Success(content.name)
+            } catch (e: Exception) {
+                QRSParseResult.Error(
+                    context.getString(
+                        R.string.error_decode_profile,
+                        e.message
+                    )
                 )
             }
-            QRSParseResult.Success(name = content.name)
-        } catch (e: Exception) {
-            QRSParseResult.Error(e.message ?: "Unknown error")
         }
-    }
 
-    suspend fun importFromQRSData(data: ByteArray): ImportResult = withContext(Dispatchers.IO) {
-        try {
-            val content = try {
-                Libbox.decodeProfileContent(data)
+    suspend fun importFromQRSData(data: ByteArray): ImportResult =
+        withContext(Dispatchers.IO) {
+            try {
+                importProfile(Libbox.decodeProfileContent(data))
             } catch (e: Exception) {
-                return@withContext ImportResult.Error(
-                    context.getString(R.string.error_decode_profile, e.message),
-                )
+                ImportResult.Error(e.message ?: "Unknown error")
             }
-            importProfile(content)
-        } catch (e: Exception) {
-            ImportResult.Error(e.message ?: "Unknown error")
         }
-    }
 
-    private suspend fun importProfile(content: ProfileContent): ImportResult {
+    private suspend fun importProfile(
+        content: ProfileContent
+    ): ImportResult {
         val typedProfile = TypedProfile()
-        val profile = Profile(name = content.name, typed = typedProfile)
-        profile.userOrder = ProfileManager.nextOrder()
 
         when (content.type) {
             Libbox.ProfileTypeLocal -> {
                 typedProfile.type = TypedProfile.Type.Local
             }
+
             Libbox.ProfileTypeiCloud -> {
-                return ImportResult.Error(context.getString(R.string.icloud_profile_unsupported))
+                return ImportResult.Error(
+                    context.getString(R.string.icloud_profile_unsupported)
+                )
             }
+
             Libbox.ProfileTypeRemote -> {
                 typedProfile.type = TypedProfile.Type.Remote
                 typedProfile.remoteURL = content.remotePath
                 typedProfile.autoUpdate = content.autoUpdate
-                typedProfile.autoUpdateInterval = content.autoUpdateInterval
-                typedProfile.lastUpdated = Date(content.lastUpdated)
+                typedProfile.autoUpdateInterval =
+                    content.autoUpdateInterval
+                typedProfile.lastUpdated = Date()
             }
         }
 
-        // Save config file
-        val fileID = ProfileManager.nextFileID()
-        val configDirectory = File(context.filesDir, "configs").also { it.mkdirs() }
-        val configFile = File(configDirectory, "$fileID.json")
-        configFile.writeText(content.config)
-        typedProfile.path = configFile.path
+        val rawConfig = when (content.type) {
+            Libbox.ProfileTypeLocal -> content.config
 
-        // Create profile in database and select it
-        ProfileManager.create(profile, andSelect = true)
+            Libbox.ProfileTypeRemote -> {
+                require(content.remotePath.isNotBlank()) {
+                    "Remote profile URL is missing."
+                }
+
+                HTTPClient().use {
+                    it.getString(content.remotePath)
+                }
+            }
+
+            else -> throw IllegalStateException(
+                "Unsupported profile type."
+            )
+        }
+
+        val config = normalizeAndValidate(rawConfig)
+
+        val profile = Profile(
+            name = content.name,
+            typed = typedProfile
+        ).apply {
+            userOrder = ProfileManager.nextOrder()
+        }
+
+        saveProfile(profile, config)
 
         return ImportResult.Success(profile)
     }
 
-    private suspend fun importRemoteProfile(name: String, url: String): ImportResult {
-        val typedProfile =
-            TypedProfile().apply {
+    private suspend fun importRemoteProfile(
+        name: String,
+        url: String
+    ): ImportResult {
+        return try {
+            require(url.startsWith("http://") || url.startsWith("https://")) {
+                "Invalid remote profile URL."
+            }
+
+            val downloaded = HTTPClient().use {
+                it.getString(url)
+            }
+
+            val config = normalizeAndValidate(downloaded)
+
+            val typedProfile = TypedProfile().apply {
                 type = TypedProfile.Type.Remote
                 remoteURL = url
                 autoUpdate = true
@@ -255,54 +317,124 @@ class ProfileImportHandler(private val context: Context) {
                 lastUpdated = Date()
             }
 
-        val profile =
-            Profile(name = name, typed = typedProfile).apply {
+            val profile = Profile(
+                name = name,
+                typed = typedProfile
+            ).apply {
                 userOrder = ProfileManager.nextOrder()
             }
 
-        // Create empty config file for remote profile
-        val fileID = ProfileManager.nextFileID()
-        val configDirectory = File(context.filesDir, "configs").also { it.mkdirs() }
-        val configFile = File(configDirectory, "$fileID.json")
-        configFile.writeText("{}")
-        typedProfile.path = configFile.path
+            saveProfile(profile, config)
 
-        // Create profile in database and select it
-        ProfileManager.create(profile, andSelect = true)
+            ImportResult.Success(profile)
+        } catch (e: Exception) {
+            ImportResult.Error(e.message ?: "Remote import failed")
+        }
+    }
 
-        return ImportResult.Success(profile)
+    private suspend fun importTextConfiguration(
+        raw: String,
+        profileName: String
+    ): ImportResult {
+        return try {
+            val config = normalizeAndValidate(raw)
+
+            val typedProfile = TypedProfile().apply {
+                type = TypedProfile.Type.Local
+            }
+
+            val profile = Profile(
+                name = profileName.ifEmpty { "Imported Profile" },
+                typed = typedProfile
+            ).apply {
+                userOrder = ProfileManager.nextOrder()
+            }
+
+            saveProfile(profile, config)
+
+            ImportResult.Success(profile)
+        } catch (e: Exception) {
+            ImportResult.Error(
+                context.getString(
+                    R.string.error_invalid_configuration,
+                    e.message
+                )
+            )
+        }
+    }
+
+    private suspend fun saveProfile(
+        profile: Profile,
+        config: String
+    ) {
+        val directory = File(
+            context.filesDir,
+            "configs"
+        ).also {
+            it.mkdirs()
+        }
+
+        val file = File(
+            directory,
+            "${ProfileManager.nextFileID()}.json"
+        )
+
+        file.writeText(config)
+        profile.typed.path = file.path
+
+        ProfileManager.create(
+            profile,
+            andSelect = true
+        )
+    }
+
+    private fun isJsonConfiguration(content: String): Boolean {
+        val trimmed = content.trimStart()
+        return trimmed.startsWith("{") || trimmed.startsWith("[")
+    }
+
+    private fun isShareLinkText(content: String): Boolean {
+        return Regex(
+            "(?i)^\\s*(vless|trojan|vmess|ss|shadowsocks|hysteria2|hy2|tuic)://"
+        ).containsMatchIn(content)
     }
 
     private fun extractProfileNameFromUrl(url: String): String {
-        // Extract name from URL or use default
         return url.substringAfterLast("/")
             .substringBeforeLast(".")
             .takeIf { it.isNotEmpty() }
             ?: "Remote Profile"
     }
 
-    private fun extractHostFromUrl(url: String): String = try {
-        val uri = Uri.parse(url)
-        uri.host ?: url
-    } catch (e: Exception) {
-        url
-    }
+    private fun extractHostFromUrl(url: String): String =
+        try {
+            Uri.parse(url).host ?: url
+        } catch (_: Exception) {
+            url
+        }
 
     private fun getFileNameFromUri(uri: Uri): String {
         var filename = "Imported Profile"
 
-        // Try to get filename from content resolver
-        context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-            val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-            if (nameIndex >= 0 && cursor.moveToFirst()) {
-                filename = cursor.getString(nameIndex)
-                    ?.substringBeforeLast(".") // Remove extension
+        context.contentResolver.query(
+            uri,
+            null,
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            val index = cursor.getColumnIndex(
+                OpenableColumns.DISPLAY_NAME
+            )
+
+            if (index >= 0 && cursor.moveToFirst()) {
+                filename = cursor.getString(index)
+                    ?.substringBeforeLast(".")
                     ?.takeIf { it.isNotEmpty() }
                     ?: filename
             }
         }
 
-        // Fallback to getting from URI path
         if (filename == "Imported Profile") {
             uri.lastPathSegment?.let { segment ->
                 filename = segment
@@ -313,53 +445,5 @@ class ProfileImportHandler(private val context: Context) {
         }
 
         return filename
-    }
-
-    private fun isJsonConfiguration(content: String): Boolean {
-        val trimmed = content.trimStart()
-        return trimmed.startsWith("{") || trimmed.startsWith("[")
-    }
-
-    private suspend fun importJsonConfiguration(jsonContent: String, profileName: String): ImportResult {
-        return try {
-            // Validate the JSON configuration using sing-box
-            try {
-                // Try to check the configuration
-                Libbox.checkConfig(jsonContent)
-            } catch (e: Exception) {
-                // Configuration validation failed
-                return ImportResult.Error(
-                    context.getString(R.string.error_invalid_configuration, e.message),
-                )
-            }
-
-            // Create a local profile with the JSON configuration
-            val typedProfile =
-                TypedProfile().apply {
-                    type = TypedProfile.Type.Local
-                }
-
-            val profile =
-                Profile(
-                    name = profileName.ifEmpty { "Imported Profile" },
-                    typed = typedProfile,
-                ).apply {
-                    userOrder = ProfileManager.nextOrder()
-                }
-
-            // Save the configuration file
-            val fileID = ProfileManager.nextFileID()
-            val configDirectory = File(context.filesDir, "configs").also { it.mkdirs() }
-            val configFile = File(configDirectory, "$fileID.json")
-            configFile.writeText(jsonContent)
-            typedProfile.path = configFile.path
-
-            // Create profile in database and select it
-            ProfileManager.create(profile, andSelect = true)
-
-            ImportResult.Success(profile)
-        } catch (e: Exception) {
-            ImportResult.Error(e.message ?: "Unknown error importing JSON configuration")
-        }
     }
 }
