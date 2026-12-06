@@ -23,7 +23,7 @@ import java.util.Date
 data class NewProfileUiState(
     val name: String = "",
     val profileType: ProfileType = ProfileType.Local,
-    val profileSource: ProfileSource = ProfileSource.CreateNew,
+    val profileSource: ProfileSource = ProfileSource.Import,
     val remoteUrl: String = "",
     val autoUpdate: Boolean = true,
     val autoUpdateInterval: Int = 60,
