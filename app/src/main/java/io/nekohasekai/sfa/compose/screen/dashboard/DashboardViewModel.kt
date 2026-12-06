@@ -1,3 +1,4 @@
+
 package io.nekohasekai.sfa.compose.screen.dashboard
 
 import androidx.lifecycle.viewModelScope
@@ -9,6 +10,7 @@ import io.nekohasekai.sfa.R
 import io.nekohasekai.sfa.bg.BoxService
 import io.nekohasekai.sfa.compose.base.BaseViewModel
 import io.nekohasekai.sfa.compose.base.UiEvent
+import io.nekohasekai.sfa.compose.screen.configuration.ShareLinkParser
 import io.nekohasekai.sfa.constant.Status
 import io.nekohasekai.sfa.database.Profile
 import io.nekohasekai.sfa.database.ProfileManager
@@ -346,52 +348,56 @@ class DashboardViewModel :
         if (profile.typed.type != TypedProfile.Type.Remote) return
 
         viewModelScope.launch(Dispatchers.IO) {
-            // Set updating state
             withContext(Dispatchers.Main) {
                 updateState { copy(updatingProfileId = profile.id) }
             }
 
             try {
-                // Fetch remote config
-                val content = HTTPClient().use { it.getString(profile.typed.remoteURL) }
-                Libbox.checkConfig(content)
+                // Fetch, normalize and validate before replacing the saved profile.
+                val downloadedContent = HTTPClient().use {
+                    it.getString(profile.typed.remoteURL)
+                }
+                val content = ShareLinkParser.convert(downloadedContent)
 
-                // Check if content changed
-                val file = File(profile.typed.path)
-                var contentChanged = false
-                if (!file.exists() || file.readText() != content) {
-                    file.writeText(content)
-                    contentChanged = true
+                Libbox.checkConfig(content)
+                check(Libbox.hasTunInbound(content)) {
+                    "Updated configuration has no valid TUN inbound."
                 }
 
-                // Update last updated time
+                val file = File(profile.typed.path)
+                val oldContent = if (file.exists()) file.readText() else ""
+                val contentChanged = oldContent != content
+
+                if (contentChanged) {
+                    file.writeText(content)
+                }
+
                 profile.typed.lastUpdated = Date()
                 ProfileManager.update(profile)
 
                 if (contentChanged && profile.id == Settings.selectedProfile) {
-                    try {
-                        applySelectedProfile()
-                    } catch (e: Exception) {
-                        sendError(e)
-                    }
+                    applySelectedProfile()
                 }
 
-                // Reload profiles
                 loadProfiles()
 
-                // Show success state
                 withContext(Dispatchers.Main) {
-                    updateState { copy(updatingProfileId = null, updatedProfileId = profile.id) }
-                }
-
-                // Clear success state after delay
-                withContext(Dispatchers.Main) {
+                    updateState {
+                        copy(
+                            updatingProfileId = null,
+                            updatedProfileId = profile.id
+                        )
+                    }
                     delay(1500)
                     updateState { copy(updatedProfileId = null) }
                 }
             } catch (e: Exception) {
-                sendErrorMessage(Application.application.getString(R.string.failed_update_profile, e.message))
-                // Clear updating state on error
+                sendErrorMessage(
+                    Application.application.getString(
+                        R.string.failed_update_profile,
+                        e.message
+                    )
+                )
                 withContext(Dispatchers.Main) {
                     updateState { copy(updatingProfileId = null) }
                 }
