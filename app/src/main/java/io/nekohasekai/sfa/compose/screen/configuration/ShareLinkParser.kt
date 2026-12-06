@@ -47,7 +47,6 @@ object ShareLinkParser {
             )
             .put("mtu", 1500)
             .put("auto_route", true)
-            .put("strict_route", true)
     }
 
     private fun ensureTunInbound(configText: String): String {
@@ -275,7 +274,6 @@ object ShareLinkParser {
         }
 
         val decoded = decodeBase64(encoded)
-
         val data = JSONObject(decoded)
 
         val server = data.optString("add")
@@ -358,6 +356,38 @@ object ShareLinkParser {
                 node.put("transport", transport)
             }
 
+            "http", "h2" -> {
+                val transport = JSONObject()
+                    .put("type", "http")
+
+                data.optString("host")
+                    .takeIf { it.isNotBlank() }
+                    ?.let {
+                        transport.put("host", JSONArray().put(it))
+                    }
+
+                data.optString("path")
+                    .takeIf { it.isNotBlank() }
+                    ?.let { transport.put("path", it) }
+
+                node.put("transport", transport)
+            }
+
+            "httpupgrade" -> {
+                val transport = JSONObject()
+                    .put("type", "httpupgrade")
+
+                data.optString("host")
+                    .takeIf { it.isNotBlank() }
+                    ?.let { transport.put("host", it) }
+
+                data.optString("path")
+                    .takeIf { it.isNotBlank() }
+                    ?.let { transport.put("path", it) }
+
+                node.put("transport", transport)
+            }
+
             else -> error("Unsupported VMess transport: $network")
         }
 
@@ -375,6 +405,27 @@ object ShareLinkParser {
             data.optString("alpn")
                 .takeIf { it.isNotBlank() }
                 ?.let { addAlpn(tls, it) }
+
+            val allowInsecure =
+                data.optBoolean("allowInsecure", false) ||
+                    data.optString("allowInsecure")
+                        .equals("true", true) ||
+                    data.optString("allowInsecure") == "1"
+
+            if (allowInsecure) {
+                tls.put("insecure", true)
+            }
+
+            data.optString("fp")
+                .takeIf { it.isNotBlank() }
+                ?.let { fingerprint ->
+                    tls.put(
+                        "utls",
+                        JSONObject()
+                            .put("enabled", true)
+                            .put("fingerprint", fingerprint)
+                    )
+                }
 
             node.put("tls", tls)
         }
@@ -604,7 +655,9 @@ object ShareLinkParser {
         }
 
         val userInfo = uri.userInfo
-            ?: error("TUIC credentials are missing.")
+            ?: error("TUIC credentials are missing."
+
+            )
 
         val credentials = Uri.decode(userInfo)
         val separator = credentials.indexOf(':')
@@ -763,7 +816,8 @@ object ShareLinkParser {
 
         val tlsEnabled = when (security) {
             "tls", "reality" -> true
-            "none", "": defaultEnabled
+            "none" -> false
+            "" -> defaultEnabled
             null -> defaultEnabled
             else -> error("Unsupported security mode: $security")
         }
@@ -783,10 +837,14 @@ object ShareLinkParser {
             ?.takeIf { it.isNotBlank() }
             ?.let { addAlpn(tls, it) }
 
-        val insecure = uri.getQueryParameter("allowInsecure")
-            ?.let {
-                it == "1" || it.equals("true", true)
-            } ?: false
+        val insecureValue =
+            uri.getQueryParameter("allowInsecure")
+                ?: uri.getQueryParameter("allow_insecure")
+                ?: uri.getQueryParameter("insecure")
+
+        val insecure = insecureValue?.let {
+            it == "1" || it.equals("true", true)
+        } ?: false
 
         if (insecure) {
             tls.put("insecure", true)
