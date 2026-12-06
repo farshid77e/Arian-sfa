@@ -6,22 +6,62 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Converts VLESS and Trojan share links into a sing-box configuration.
+ * Converts VLESS and Trojan share links into sing-box configurations.
  * Supports TCP, WebSocket, gRPC, HTTPUpgrade and TLS/REALITY.
+ * Ensures imported configurations contain a TUN inbound.
  */
 object ShareLinkParser {
+
+    private fun createTunInbound(): JSONObject {
+        return JSONObject()
+            .put("type", "tun")
+            .put("tag", "tun-in")
+            .put(
+                "address",
+                JSONArray()
+                    .put("172.19.0.1/30")
+                    .put("fdfe:dcba:9876::1/126")
+            )
+            .put("mtu", 1500)
+            .put("auto_route", true)
+            .put("strict_route", true)
+    }
+
+    private fun ensureTunInbound(configText: String): String {
+        val config = JSONObject(configText)
+        val inbounds = config.optJSONArray("inbounds") ?: JSONArray()
+
+        val hasTun = (0 until inbounds.length()).any { index ->
+            inbounds.optJSONObject(index)
+                ?.optString("type") == "tun"
+        }
+
+        if (!hasTun) {
+            inbounds.put(createTunInbound())
+        }
+
+        config.put("inbounds", inbounds)
+        return config.toString(2)
+    }
 
     fun convert(input: String): String {
         val text = input.trim()
 
-        if (text.startsWith("{") || text.startsWith("[")) {
-            return text
+        // Import sing-box JSON and ensure that TUN exists.
+        if (text.startsWith("{")) {
+            return ensureTunInbound(text)
+        }
+
+        require(!text.startsWith("[")) {
+            "A sing-box configuration must be a JSON object."
         }
 
         val links = Regex(
             "(?i)(?:vless|trojan)://[^\\s]+"
         ).findAll(text)
-            .map { it.value.trim().trimEnd(',', ';', ')', ']', '"', '\'') }
+            .map {
+                it.value.trim().trimEnd(',', ';', ')', ']', '"', '\'')
+            }
             .distinct()
             .toList()
 
@@ -45,15 +85,18 @@ object ShareLinkParser {
                 ?: error("Missing server address.")
 
             val userInfo = authority.substringBeforeLast('@', "")
+
             val server = uri.host
                 ?: error("Invalid server address.")
 
             val port = uri.port
+
             require(port in 1..65535) {
                 "Invalid server port."
             }
 
             val credential = Uri.decode(userInfo)
+
             require(credential.isNotBlank()) {
                 "Missing authentication information."
             }
@@ -65,6 +108,7 @@ object ShareLinkParser {
 
             var tag = tagBase
             var suffix = 2
+
             while (!usedTags.add(tag)) {
                 tag = "$tagBase ($suffix)"
                 suffix++
@@ -117,12 +161,17 @@ object ShareLinkParser {
                     uri.getQueryParameter("ed")
                         ?.toIntOrNull()
                         ?.takeIf { it > 0 }
-                        ?.let { transport.put("max_early_data", it) }
+                        ?.let {
+                            transport.put("max_early_data", it)
+                        }
 
                     uri.getQueryParameter("eh")
                         ?.takeIf { it.isNotBlank() }
                         ?.let {
-                            transport.put("early_data_header_name", it)
+                            transport.put(
+                                "early_data_header_name",
+                                it
+                            )
                         }
 
                     node.put("transport", transport)
@@ -147,11 +196,15 @@ object ShareLinkParser {
 
                     uri.getQueryParameter("host")
                         ?.takeIf { it.isNotBlank() }
-                        ?.let { transport.put("host", it) }
+                        ?.let {
+                            transport.put("host", it)
+                        }
 
                     uri.getQueryParameter("path")
                         ?.takeIf { it.isNotBlank() }
-                        ?.let { transport.put("path", it) }
+                        ?.let {
+                            transport.put("path", it)
+                        }
 
                     node.put("transport", transport)
                 }
@@ -171,7 +224,9 @@ object ShareLinkParser {
 
                     uri.getQueryParameter("path")
                         ?.takeIf { it.isNotBlank() }
-                        ?.let { transport.put("path", it) }
+                        ?.let {
+                            transport.put("path", it)
+                        }
 
                     node.put("transport", transport)
                 }
@@ -185,23 +240,33 @@ object ShareLinkParser {
 
                 uri.getQueryParameter("sni")
                     ?.takeIf { it.isNotBlank() }
-                    ?.let { tls.put("server_name", it) }
+                    ?.let {
+                        tls.put("server_name", it)
+                    }
 
                 uri.getQueryParameter("alpn")
                     ?.takeIf { it.isNotBlank() }
                     ?.let { value ->
                         val alpn = JSONArray()
-                        value.split(",").map { it.trim() }
+
+                        value.split(",")
+                            .map { it.trim() }
                             .filter { it.isNotEmpty() }
                             .forEach { alpn.put(it) }
-                        if (alpn.length() > 0) tls.put("alpn", alpn)
+
+                        if (alpn.length() > 0) {
+                            tls.put("alpn", alpn)
+                        }
                     }
 
                 val insecure = uri.getQueryParameter("allowInsecure")
-                    ?.let { it == "1" || it.equals("true", true) }
-                    ?: false
+                    ?.let {
+                        it == "1" || it.equals("true", true)
+                    } ?: false
 
-                if (insecure) tls.put("insecure", true)
+                if (insecure) {
+                    tls.put("insecure", true)
+                }
 
                 uri.getQueryParameter("fp")
                     ?.takeIf { it.isNotBlank() }
@@ -224,7 +289,9 @@ object ShareLinkParser {
 
                     uri.getQueryParameter("sid")
                         ?.takeIf { it.isNotBlank() }
-                        ?.let { reality.put("short_id", it) }
+                        ?.let {
+                            reality.put("short_id", it)
+                        }
 
                     tls.put("reality", reality)
 
@@ -275,6 +342,7 @@ object ShareLinkParser {
 
         return JSONObject()
             .put("log", JSONObject().put("level", "info"))
+            .put("inbounds", JSONArray().put(createTunInbound()))
             .put("outbounds", finalOutbounds)
             .put("route", route)
             .toString(2)
