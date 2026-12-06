@@ -1,3 +1,4 @@
+
 package io.nekohasekai.sfa.compose.screen.configuration
 
 import android.app.Application
@@ -260,13 +261,14 @@ class NewProfileViewModel(application: Application) : AndroidViewModel(applicati
         val configFile = File(configDirectory, "$fileID.json")
         typedProfile.path = configFile.path
 
-        val configContent = when (state.profileSource) {
+        // Read the original content from the selected import source.
+        val importedContent = when (state.profileSource) {
             ProfileSource.CreateNew -> "{}"
 
             ProfileSource.Import -> {
                 when {
                     state.rawConfigText.isNotBlank() -> {
-                        ShareLinkParser.convert(state.rawConfigText)
+                        state.rawConfigText
                     }
 
                     state.qrsData != null -> {
@@ -312,7 +314,16 @@ class NewProfileViewModel(application: Application) : AndroidViewModel(applicati
             }
         }
 
-        // Validate the final sing-box configuration before saving it.
+        // Apply the same conversion to pasted text, files and QR imports.
+        // ShareLinkParser adds a TUN inbound to imported sing-box JSON when needed.
+        val configContent =
+            if (state.profileSource == ProfileSource.Import) {
+                ShareLinkParser.convert(importedContent)
+            } else {
+                importedContent
+            }
+
+        // Validate the final configuration before saving.
         Libbox.checkConfig(configContent)
 
         configFile.writeText(configContent)
