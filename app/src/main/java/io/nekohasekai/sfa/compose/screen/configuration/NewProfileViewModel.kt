@@ -298,9 +298,7 @@ class NewProfileViewModel(application: Application) :
 
         typedProfile.path = configFile.path
 
-        // Read imported content from the selected source.
         val importedContent = when (state.profileSource) {
-
             ProfileSource.CreateNew -> "{}"
 
             ProfileSource.Import -> {
@@ -362,8 +360,6 @@ class NewProfileViewModel(application: Application) :
             }
         }
 
-        // Convert imported links or JSON into sing-box configuration.
-        // The parser adds TUN to imported JSON when it is missing.
         val configContent =
             if (state.profileSource == ProfileSource.Import) {
                 ShareLinkParser.convert(importedContent)
@@ -371,11 +367,8 @@ class NewProfileViewModel(application: Application) :
                 importedContent
             }
 
-        // Validate the final configuration.
         Libbox.checkConfig(configContent)
 
-        // Confirm that the imported profile has a TUN inbound.
-        // Without TUN, SFA may select ProxyService instead of VPNService.
         if (
             state.profileSource == ProfileSource.Import &&
             !Libbox.hasTunInbound(configContent)
@@ -432,13 +425,25 @@ class NewProfileViewModel(application: Application) :
 
         typedProfile.path = configFile.path
 
-        val content = HTTPClient().use {
+        val downloadedContent = HTTPClient().use {
             it.getString(state.remoteUrl)
         }
 
-        Libbox.checkConfig(content)
+        // Normalize remote JSON or supported share links through the
+        // same converter used by local imports.
+        val configContent = ShareLinkParser.convert(downloadedContent)
 
-        configFile.writeText(content)
+        // Reject invalid configurations before saving or selecting them.
+        Libbox.checkConfig(configContent)
+
+        if (!Libbox.hasTunInbound(configContent)) {
+            throw IllegalStateException(
+                "The remote configuration has no valid TUN inbound. " +
+                    "It cannot be started as an Android VPN."
+            )
+        }
+
+        configFile.writeText(configContent)
 
         ProfileManager.create(
             profile,
