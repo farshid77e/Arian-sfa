@@ -1,3 +1,4 @@
+
 import org.gradle.api.file.DuplicatesStrategy
 import org.gradle.api.tasks.Sync
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -60,7 +61,6 @@ fun getVersionProps(propName: String): String {
 android {
     namespace = "io.nekohasekai.sfa"
     compileSdk = 37
-    compileSdkMinor = 1
 
     ndkVersion = "28.0.13004108"
 
@@ -70,12 +70,12 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.nekohasekai.sfa"
+        applicationId = "com.arian.vpn"
         minSdk = 24
         targetSdk = 37
         versionCode = getVersionProps("VERSION_CODE").toInt()
         versionName = getVersionProps("VERSION_NAME")
-        base.archivesName.set("SFA-${versionName}")
+        base.archivesName.set("ArianVPN-${versionName}")
     }
 
     signingConfigs {
@@ -95,8 +95,11 @@ android {
         }
         release {
             isMinifyEnabled = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("release")
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            signingConfig = signingConfigs.getByName("debug")
             vcsInfo.include = false
         }
     }
@@ -132,16 +135,15 @@ android {
     splits {
         abi {
             isEnable = true
-            isUniversalApk = true
+            isUniversalApk = false
             reset()
-            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            include("arm64-v8a")
         }
     }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-        // Required by android-tree-sitter
         isCoreLibraryDesugaringEnabled = true
     }
 
@@ -206,7 +208,7 @@ dependencies {
     val coreVersion21 = "1.17.0"
     val materialVersion21 = "1.13.0"
 
-    // Common dependencies (no API level difference)
+    // Common dependencies
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.constraintlayout:constraintlayout:2.2.1")
     implementation("androidx.navigation:navigation-fragment-ktx:2.9.8")
@@ -266,7 +268,7 @@ dependencies {
     "otherLegacyImplementation"("com.google.android.material:material:$materialVersion21")
     "kspOtherLegacy"("androidx.room:room-compiler:$roomVersion21")
 
-    // Configuration editor: sora-editor (tree-sitter) for API 24+, EditorKit kept for legacy
+    // Configuration editor
     val soraVersion = "0.23.6"
     val treeSitterVersion = "4.3.2"
     "playImplementation"("io.github.Rosemoe.sora-editor:editor:$soraVersion")
@@ -284,14 +286,14 @@ dependencies {
     "playImplementation"("com.google.android.play:app-update-ktx:2.1.0")
     "playImplementation"("com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1")
 
-    // Shizuku (play and other flavors, API 24+ only)
+    // Shizuku
     val shizukuVersion = "13.1.5"
     "playImplementation"("dev.rikka.shizuku:api:$shizukuVersion")
     "playImplementation"("dev.rikka.shizuku:provider:$shizukuVersion")
     "otherImplementation"("dev.rikka.shizuku:api:$shizukuVersion")
     "otherImplementation"("dev.rikka.shizuku:provider:$shizukuVersion")
 
-    // libsu for ROOT package query (all flavors)
+    // libsu
     val libsuVersion = "6.0.0"
     "playImplementation"("com.github.topjohnwu.libsu:core:$libsuVersion")
     "playImplementation"("com.github.topjohnwu.libsu:service:$libsuVersion")
@@ -300,7 +302,7 @@ dependencies {
     "otherLegacyImplementation"("com.github.topjohnwu.libsu:core:$libsuVersion")
     "otherLegacyImplementation"("com.github.topjohnwu.libsu:service:$libsuVersion")
 
-    // Compose dependencies - API 24+ (play/other)
+    // Compose dependencies - API 24+
     val composeBom24 = platform("androidx.compose:compose-bom:2026.06.01")
     val activityVersion24 = "1.13.0"
     val lifecycleComposeVersion24 = "2.11.0"
@@ -327,7 +329,7 @@ dependencies {
     "otherImplementation"("androidx.lifecycle:lifecycle-viewmodel-compose:$lifecycleComposeVersion24")
     "otherImplementation"("androidx.compose.runtime:runtime-livedata")
 
-    // Compose dependencies - API 21 (otherLegacy)
+    // Compose dependencies - API 21
     val composeBom21 = platform("androidx.compose:compose-bom:2025.01.00")
     val activityVersion21 = "1.11.0"
     val lifecycleComposeVersion21 = "2.9.4"
@@ -364,7 +366,7 @@ dependencies {
     "otherImplementation"("io.github.sagernet:libghostty-android-compose:$libghosttyVersion")
     "otherLegacyImplementation"("io.github.sagernet:libghostty-android-compose-legacy:$libghosttyVersion")
 
-    // Xposed API for self-hooking VPN hide module
+    // Xposed API
     compileOnly("de.robv.android.xposed:api:82")
     compileOnly(project(":libxposed-api"))
 }
