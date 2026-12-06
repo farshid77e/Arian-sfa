@@ -52,7 +52,8 @@ enum class ProfileSource {
     Import,
 }
 
-class NewProfileViewModel(application: Application) : AndroidViewModel(application) {
+class NewProfileViewModel(application: Application) :
+    AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(NewProfileUiState())
     val uiState: StateFlow<NewProfileUiState> = _uiState.asStateFlow()
@@ -90,7 +91,9 @@ class NewProfileViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun updateProfileType(type: ProfileType) {
-        _uiState.update { it.copy(profileType = type) }
+        _uiState.update {
+            it.copy(profileType = type)
+        }
     }
 
     fun updateProfileSource(source: ProfileSource) {
@@ -124,7 +127,9 @@ class NewProfileViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun updateAutoUpdate(enabled: Boolean) {
-        _uiState.update { it.copy(autoUpdate = enabled) }
+        _uiState.update {
+            it.copy(autoUpdate = enabled)
+        }
     }
 
     fun updateAutoUpdateInterval(interval: String) {
@@ -152,7 +157,9 @@ class NewProfileViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun clearError() {
-        _uiState.update { it.copy(errorMessage = null) }
+        _uiState.update {
+            it.copy(errorMessage = null)
+        }
     }
 
     fun validateAndCreateProfile(): Boolean {
@@ -171,7 +178,11 @@ class NewProfileViewModel(application: Application) : AndroidViewModel(applicati
 
         if (state.name.isBlank()) {
             _uiState.update {
-                it.copy(nameError = context.getString(R.string.profile_input_required))
+                it.copy(
+                    nameError = context.getString(
+                        R.string.profile_input_required
+                    )
+                )
             }
             hasError = true
         }
@@ -188,7 +199,11 @@ class NewProfileViewModel(application: Application) : AndroidViewModel(applicati
                     !hasImportContent
                 ) {
                     _uiState.update {
-                        it.copy(importError = context.getString(R.string.profile_input_required))
+                        it.copy(
+                            importError = context.getString(
+                                R.string.profile_input_required
+                            )
+                        )
                     }
                     hasError = true
                 }
@@ -197,7 +212,11 @@ class NewProfileViewModel(application: Application) : AndroidViewModel(applicati
             ProfileType.Remote -> {
                 if (state.remoteUrl.isBlank()) {
                     _uiState.update {
-                        it.copy(remoteUrlError = context.getString(R.string.profile_input_required))
+                        it.copy(
+                            remoteUrlError = context.getString(
+                                R.string.profile_input_required
+                            )
+                        )
                     }
                     hasError = true
                 }
@@ -213,8 +232,12 @@ class NewProfileViewModel(application: Application) : AndroidViewModel(applicati
     private fun createProfile() {
         viewModelScope.launch {
             val state = _uiState.value
+
             _uiState.update {
-                it.copy(isSaving = true, errorMessage = null)
+                it.copy(
+                    isSaving = true,
+                    errorMessage = null,
+                )
             }
 
             try {
@@ -243,26 +266,41 @@ class NewProfileViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    private suspend fun createLocalProfile(state: NewProfileUiState): Profile {
+    private suspend fun createLocalProfile(
+        state: NewProfileUiState
+    ): Profile {
         val context = getApplication<Application>()
 
         val typedProfile = TypedProfile().apply {
             type = TypedProfile.Type.Local
         }
 
-        val profile = Profile(name = state.name, typed = typedProfile).apply {
+        val profile = Profile(
+            name = state.name,
+            typed = typedProfile
+        ).apply {
             userOrder = ProfileManager.nextOrder()
         }
 
         val fileID = ProfileManager.nextFileID()
-        val configDirectory = File(context.filesDir, "configs").also {
+
+        val configDirectory = File(
+            context.filesDir,
+            "configs"
+        ).also {
             it.mkdirs()
         }
-        val configFile = File(configDirectory, "$fileID.json")
+
+        val configFile = File(
+            configDirectory,
+            "$fileID.json"
+        )
+
         typedProfile.path = configFile.path
 
-        // Read the original content from the selected import source.
+        // Read imported content from the selected source.
         val importedContent = when (state.profileSource) {
+
             ProfileSource.CreateNew -> "{}"
 
             ProfileSource.Import -> {
@@ -272,7 +310,9 @@ class NewProfileViewModel(application: Application) : AndroidViewModel(applicati
                     }
 
                     state.qrsData != null -> {
-                        Libbox.decodeProfileContent(state.qrsData).config
+                        Libbox.decodeProfileContent(
+                            state.qrsData
+                        ).config
                     }
 
                     state.importUri != null -> {
@@ -285,12 +325,16 @@ class NewProfileViewModel(application: Application) : AndroidViewModel(applicati
                                     .openInputStream(uri)
                                     ?.bufferedReader()
                                     ?.use { it.readText() }
-                                    ?: throw Exception("Unable to read selected file.")
+                                    ?: throw Exception(
+                                        "Unable to read selected file."
+                                    )
                             }
 
                             source.startsWith("file://") -> {
                                 val path = uri.path
-                                    ?: throw Exception("Invalid file path.")
+                                    ?: throw Exception(
+                                        "Invalid file path."
+                                    )
                                 File(path).readText()
                             }
 
@@ -302,20 +346,24 @@ class NewProfileViewModel(application: Application) : AndroidViewModel(applicati
                             }
 
                             else -> {
-                                throw Exception("Unsupported source: $source")
+                                throw Exception(
+                                    "Unsupported source: $source"
+                                )
                             }
                         }
                     }
 
                     else -> {
-                        throw Exception("Please paste text or select a configuration file.")
+                        throw Exception(
+                            "Please paste text or select a configuration file."
+                        )
                     }
                 }
             }
         }
 
-        // Apply the same conversion to pasted text, files and QR imports.
-        // ShareLinkParser adds a TUN inbound to imported sing-box JSON when needed.
+        // Convert imported links or JSON into sing-box configuration.
+        // The parser adds TUN to imported JSON when it is missing.
         val configContent =
             if (state.profileSource == ProfileSource.Import) {
                 ShareLinkParser.convert(importedContent)
@@ -323,18 +371,34 @@ class NewProfileViewModel(application: Application) : AndroidViewModel(applicati
                 importedContent
             }
 
-        // Validate the final configuration before saving.
+        // Validate the final configuration.
         Libbox.checkConfig(configContent)
 
+        // Confirm that the imported profile has a TUN inbound.
+        // Without TUN, SFA may select ProxyService instead of VPNService.
+        if (
+            state.profileSource == ProfileSource.Import &&
+            !Libbox.hasTunInbound(configContent)
+        ) {
+            throw IllegalStateException(
+                "The imported configuration has no valid TUN inbound. " +
+                    "The VPN service cannot be started."
+            )
+        }
+
         configFile.writeText(configContent)
-        ProfileManager.create(profile, andSelect = true)
+
+        ProfileManager.create(
+            profile,
+            andSelect = true
+        )
 
         return profile
     }
 
-    private suspend fun createRemoteProfile(state: NewProfileUiState): Profile {
-        val context = getApplication<Application>()
-
+    private suspend fun createRemoteProfile(
+        state: NewProfileUiState
+    ): Profile {
         val typedProfile = TypedProfile().apply {
             type = TypedProfile.Type.Remote
             remoteURL = state.remoteUrl
@@ -343,15 +407,29 @@ class NewProfileViewModel(application: Application) : AndroidViewModel(applicati
             lastUpdated = Date()
         }
 
-        val profile = Profile(name = state.name, typed = typedProfile).apply {
+        val profile = Profile(
+            name = state.name,
+            typed = typedProfile
+        ).apply {
             userOrder = ProfileManager.nextOrder()
         }
 
         val fileID = ProfileManager.nextFileID()
-        val configDirectory = File(context.filesDir, "configs").also {
+
+        val context = getApplication<Application>()
+
+        val configDirectory = File(
+            context.filesDir,
+            "configs"
+        ).also {
             it.mkdirs()
         }
-        val configFile = File(configDirectory, "$fileID.json")
+
+        val configFile = File(
+            configDirectory,
+            "$fileID.json"
+        )
+
         typedProfile.path = configFile.path
 
         val content = HTTPClient().use {
@@ -359,9 +437,13 @@ class NewProfileViewModel(application: Application) : AndroidViewModel(applicati
         }
 
         Libbox.checkConfig(content)
+
         configFile.writeText(content)
 
-        ProfileManager.create(profile, andSelect = true)
+        ProfileManager.create(
+            profile,
+            andSelect = true
+        )
 
         return profile
     }
