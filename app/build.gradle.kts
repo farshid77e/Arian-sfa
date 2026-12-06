@@ -64,8 +64,6 @@ android {
 
     ndkVersion = "28.0.13004108"
 
-    System.getenv("ANDROID_NDK_HOME")?.let { ndkPath = it }
-
     ksp {
         arg("room.incremental", "true")
         arg("room.schemaLocation", "${projectDir}/schemas")
