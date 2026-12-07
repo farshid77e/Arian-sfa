@@ -397,7 +397,6 @@ class ProfileImportHandler(private val context: Context) {
     return Regex(
         "(?i)(vless|trojan|vmess|ss|shadowsocks|hysteria2|hy2|tuic)://"
     ).containsMatchIn(content)
-}
     }
 
     private fun extractProfileNameFromUrl(url: String): String {
