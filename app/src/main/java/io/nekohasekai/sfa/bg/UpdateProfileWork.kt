@@ -35,11 +35,10 @@ class UpdateProfileWork {
 
         private suspend fun reconfigureUpdater0() {
             val remoteProfiles =
-                ProfileManager.list()
-                    .filter {
-                        it.typed.type == TypedProfile.Type.Remote &&
-                            it.typed.autoUpdate
-                    }
+                ProfileManager.list().filter {
+                    it.typed.type == TypedProfile.Type.Remote &&
+                        it.typed.autoUpdate
+                }
 
             if (remoteProfiles.isEmpty()) {
                 WorkManager.getInstance(Application.application)
@@ -75,7 +74,7 @@ class UpdateProfileWork {
                             15,
                             TimeUnit.MINUTES
                         )
-                        .build(),
+                        .build()
                 )
         }
     }
@@ -87,13 +86,13 @@ class UpdateProfileWork {
 
         override suspend fun doWork(): Result {
             var selectedProfileUpdated = false
+            var selectedProfileRequiresRestart = false
 
             val remoteProfiles =
-                ProfileManager.list()
-                    .filter {
-                        it.typed.type == TypedProfile.Type.Remote &&
-                            it.typed.autoUpdate
-                    }
+                ProfileManager.list().filter {
+                    it.typed.type == TypedProfile.Type.Remote &&
+                        it.typed.autoUpdate
+                }
 
             if (remoteProfiles.isEmpty()) {
                 return Result.success()
@@ -120,24 +119,19 @@ class UpdateProfileWork {
                             it.getString(profile.typed.remoteURL)
                         }
 
-                    // Convert remote JSON or supported share links
-                    // into a normalized sing-box configuration.
                     val configContent =
                         ShareLinkParser.convert(downloadedContent)
 
-                    // Validate before touching the existing profile.
                     Libbox.checkConfig(configContent)
 
-                    if (!Libbox.hasTunInbound(configContent)) {
-                        throw IllegalStateException(
-                            "Updated profile has no valid TUN inbound."
-                        )
+                    check(Libbox.hasTunInbound(configContent)) {
+                        "Updated profile has no valid TUN inbound."
                     }
 
                     val file = File(profile.typed.path)
 
                     val oldContent =
-                        if (file.exists()) {
+                        if (file.isFile) {
                             file.readText()
                         } else {
                             ""
@@ -150,26 +144,27 @@ class UpdateProfileWork {
                     val newHasTun =
                         Libbox.hasTunInbound(configContent)
 
-                    // A selected profile must not silently switch
-                    // between ProxyService and VPNService while the
-                    // existing service may still be running.
-                    if (
-                        profile.id == selectedProfile &&
-                        oldContent.isNotBlank() &&
-                        oldHasTun != newHasTun
-                    ) {
-                        throw IllegalStateException(
-                            "The update changes the selected profile's " +
-                                "TUN mode. The old configuration was kept. " +
-                                "A safe service-mode restart is required."
-                        )
+                    val contentChanged =
+                        oldContent != configContent
+
+                    if (contentChanged) {
+                        file.writeText(configContent)
                     }
 
-                    if (oldContent != configContent) {
-                        file.writeText(configContent)
-
-                        if (profile.id == selectedProfile) {
+                    if (profile.id == selectedProfile) {
+                        if (contentChanged) {
                             selectedProfileUpdated = true
+                        }
+
+                        if (oldHasTun != newHasTun) {
+                            selectedProfileRequiresRestart = true
+
+                            Log.i(
+                                TAG,
+                                "Selected profile changed service mode. " +
+                                    "The new configuration was saved; " +
+                                    "the running service was left unchanged."
+                            )
                         }
                     }
 
@@ -186,7 +181,10 @@ class UpdateProfileWork {
                 }
             }
 
-            if (selectedProfileUpdated) {
+            if (
+                selectedProfileUpdated &&
+                !selectedProfileRequiresRestart
+            ) {
                 runCatching {
                     Libbox.newStandaloneCommandClient()
                         .serviceReload()
