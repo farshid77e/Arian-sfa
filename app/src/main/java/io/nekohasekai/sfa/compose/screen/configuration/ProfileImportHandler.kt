@@ -394,9 +394,10 @@ class ProfileImportHandler(private val context: Context) {
     }
 
     private fun isShareLinkText(content: String): Boolean {
-        return Regex(
-            "(?i)^\\s*(vless|trojan|vmess|ss|shadowsocks|hysteria2|hy2|tuic)://"
-        ).containsMatchIn(content)
+    return Regex(
+        "(?i)(vless|trojan|vmess|ss|shadowsocks|hysteria2|hy2|tuic)://"
+    ).containsMatchIn(content)
+}
     }
 
     private fun extractProfileNameFromUrl(url: String): String {
