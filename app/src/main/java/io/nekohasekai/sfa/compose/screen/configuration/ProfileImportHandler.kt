@@ -62,7 +62,7 @@ class ProfileImportHandler(private val context: Context) {
                     )
 
                 val filename = getFileNameFromUri(uri)
-                val dataString = String(data)
+                val dataString = data.toString(Charsets.UTF_8)
 
                 if (
                     isJsonConfiguration(dataString) ||
@@ -102,7 +102,7 @@ class ProfileImportHandler(private val context: Context) {
                     )
 
                 val filename = getFileNameFromUri(uri)
-                val dataString = String(data)
+                val dataString = data.toString(Charsets.UTF_8)
 
                 if (
                     isJsonConfiguration(dataString) ||
