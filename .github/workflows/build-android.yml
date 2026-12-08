@@ -1,0 +1,107 @@
+
+name: Build Arian VPN APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - dev
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'version.properties'
+      - '.github/workflows/build-android.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ARM64 Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Arian VPN
+        uses: actions/checkout@v4
+        with:
+          ref: dev
+          path: sing-box-for-android
+          submodules: recursive
+
+      - name: Checkout matching sing-box core
+        uses: actions/checkout@v4
+        with:
+          repository: SagerNet/sing-box
+          ref: v1.15.0-alpha.16
+          path: sing-box
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+          cache: false
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android licenses
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-37" "platform-tools"
+
+      - name: Setup Android NDK
+        id: setup-ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r28
+
+      - name: Generate libbox libraries
+        working-directory: sing-box
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          set -euo pipefail
+
+          make lib_install
+
+          export PATH="$PATH:$(go env GOPATH)/bin"
+
+          mkdir -p ../sing-box-for-android/app/libs
+
+          go run ./cmd/internal/build_libbox -target android
+
+          test -s ../sing-box-for-android/app/libs/libbox.aar
+          test -s ../sing-box-for-android/app/libs/libbox-legacy.aar
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build APK
+        working-directory: sing-box-for-android
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          set -euo pipefail
+
+          test -s app/libs/libbox.aar
+          test -s app/libs/libbox-legacy.aar
+
+          chmod +x gradlew
+
+          ./gradlew --no-daemon --stacktrace \
+            :app:assembleOtherRelease
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Arian-VPN-Android-ARM64
+          path: sing-box-for-android/app/build/outputs/apk/other/release/*.apk
+          if-no-files-found: error
+          retention-days: 7
