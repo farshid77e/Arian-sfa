@@ -1,4 +1,5 @@
-name: Restore damaged source files
+
+name: Restore source files safely
 
 on:
   workflow_dispatch:
@@ -18,27 +19,50 @@ jobs:
           ref: dev
           fetch-depth: 0
 
-      - name: Restore original files
+      - name: Restore only the two damaged files
         run: |
+          set -euo pipefail
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          BRANCH="repair/restore-source-files-${GITHUB_RUN_ID}"
+          git show b4fc253d7c7cc97591ddcf9068885a303bfbf0e2:app/src/main/java/io/nekohasekai/sfa/compose/MainActivity.kt \
+            > app/src/main/java/io/nekohasekai/sfa/compose/MainActivity.kt
+
+          git show 55eb26d63e7fea8ca9eec5d309b953e05f8a2b2a:app/src/main/java/io/nekohasekai/sfa/compose/screen/configuration/ShareLinkParser.kt \
+            > app/src/main/java/io/nekohasekai/sfa/compose/screen/configuration/ShareLinkParser.kt
+
+          test "$(wc -l < app/src/main/java/io/nekohasekai/sfa/compose/MainActivity.kt)" -gt 1500
+          test "$(wc -l < app/src/main/java/io/nekohasekai/sfa/compose/screen/configuration/ShareLinkParser.kt)" -gt 850
+
+          git diff --check
+          git diff --stat
+
+      - name: Commit and push repair branch
+        id: commit
+        run: |
+          set -euo pipefail
+
+          BRANCH="repair/restore-source-files-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
           git switch -c "$BRANCH"
 
-          git revert --no-edit 44507d529971922fb8539f6b670ce5ee4b23f5f0
-          git revert --no-edit 1351702f11b4a026522182ae69765adf6a208a14
+          git add \
+            app/src/main/java/io/nekohasekai/sfa/compose/MainActivity.kt \
+            app/src/main/java/io/nekohasekai/sfa/compose/screen/configuration/ShareLinkParser.kt
 
+          git commit -m "Restore complete MainActivity and share link parser"
           git push origin "$BRANCH"
 
-          echo "BRANCH=$BRANCH" >> "$GITHUB_ENV"
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
 
       - name: Create pull request
         env:
           GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.commit.outputs.branch }}
         run: |
           gh pr create \
             --base dev \
             --head "$BRANCH" \
             --title "Restore damaged source files" \
-            --body "Restores the complete MainActivity and ShareLinkParser implementations."
+            --body "Restores two damaged source files from verified historical versions. Other source changes remain untouched."
