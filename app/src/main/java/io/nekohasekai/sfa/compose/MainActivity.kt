@@ -363,6 +363,31 @@ class MainActivity :
             Settings.startedByUser = true
         }
     }
+    private suspend fun restartServiceForApplyChange() {
+    if (currentServiceStatus != Status.Started) return
+
+    BoxService.stop()
+
+    val result = withTimeoutOrNull(15_000L) {
+        while (
+            currentServiceStatus == Status.Started ||
+            currentServiceStatus == Status.Stopping
+        ) {
+            delay(100L)
+        }
+
+        currentServiceStatus
+    }
+
+    when (result) {
+        Status.Stopped -> startService()
+        Status.Starting -> Unit
+        else -> onServiceAlert(
+            Alert.StartService,
+            "The service did not stop within 15 seconds. Please try again."
+        )
+    }
+    }
 
     private suspend fun prepare() = withContext(Dispatchers.Main) {
         try {
