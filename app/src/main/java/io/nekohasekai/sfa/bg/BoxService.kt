@@ -1,3 +1,4 @@
+
 package io.nekohasekai.sfa.bg
 
 import android.app.NotificationChannel
@@ -48,26 +49,39 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.io.File
 
-class BoxService(private val service: Service, private val platformInterface: PlatformInterface) : CommandServerHandler {
+class BoxService(
+    private val service: Service,
+    private val platformInterface: PlatformInterface
+) : CommandServerHandler {
+
     companion object {
-        private const val PROFILE_UPDATE_INTERVAL = 15L * 60 * 1000 // 15 minutes in milliseconds
+        private const val PROFILE_UPDATE_INTERVAL = 15L * 60 * 1000
         private const val TAG = "BoxService"
 
         @OptIn(DelicateCoroutinesApi::class)
         fun start() = GlobalScope.launch(Dispatchers.Main.immediate) {
             Settings.dataStore.initialize()
+
             withContext(Dispatchers.IO) {
                 Settings.rebuildServiceMode()
             }
-            val intent = Intent(Application.application, Settings.serviceClass())
-            ContextCompat.startForegroundService(Application.application, intent)
+
+            val intent = Intent(
+                Application.application,
+                Settings.serviceClass()
+            )
+
+            ContextCompat.startForegroundService(
+                Application.application,
+                intent
+            )
         }
 
         fun stop() {
             Application.application.sendBroadcast(
                 Intent(Action.SERVICE_CLOSE).setPackage(
-                    Application.application.packageName,
-                ),
+                    Application.application.packageName
+                )
             )
         }
     }
@@ -77,9 +91,14 @@ class BoxService(private val service: Service, private val platformInterface: Pl
     private val status = MutableLiveData(Status.Stopped)
     private val binder = ServiceBinder(status)
     private val notification = ServiceNotification(status, service)
+
     private lateinit var commandServer: CommandServer
-    private val idleModeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val idleModeUpdates = Channel<Boolean>(Channel.UNLIMITED)
+
+    private val idleModeScope =
+        CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val idleModeUpdates =
+        Channel<Boolean>(Channel.UNLIMITED)
 
     init {
         idleModeScope.launch {
@@ -94,9 +113,13 @@ class BoxService(private val service: Service, private val platformInterface: Pl
     }
 
     private var receiverRegistered = false
+
     private val receiver =
         object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
+            override fun onReceive(
+                context: Context,
+                intent: Intent
+            ) {
                 when (intent.action) {
                     Action.SERVICE_CLOSE -> {
                         stopService()
@@ -114,7 +137,12 @@ class BoxService(private val service: Service, private val platformInterface: Pl
     private fun startCommandServer() {
         Libbox.promoteOOMDraft()
         Libbox.discardPowerReportDraft()
-        val commandServer = CommandServer(this, platformInterface)
+
+        val commandServer = CommandServer(
+            this,
+            platformInterface
+        )
+
         commandServer.start()
         this.commandServer = commandServer
     }
@@ -124,26 +152,33 @@ class BoxService(private val service: Service, private val platformInterface: Pl
     private suspend fun startService() {
         try {
             val selectedProfileId = Settings.selectedProfile
+
             if (selectedProfileId == -1L) {
                 stopAndAlert(Alert.EmptyConfiguration)
                 return
             }
 
             val profile = ProfileManager.get(selectedProfileId)
+
             if (profile == null) {
                 stopAndAlert(Alert.EmptyConfiguration)
                 return
             }
 
             val content = File(profile.typed.path).readText()
+
             if (content.isBlank()) {
                 stopAndAlert(Alert.EmptyConfiguration)
                 return
             }
 
             lastProfileName = profile.name
+
             withContext(Dispatchers.Main) {
-                notification.show(lastProfileName, R.string.status_starting)
+                notification.show(
+                    lastProfileName,
+                    R.string.status_starting
+                )
             }
 
             DefaultNetworkMonitor.start()
@@ -153,20 +188,42 @@ class BoxService(private val service: Service, private val platformInterface: Pl
                     content,
                     OverrideOptions().apply {
                         autoRedirect = Settings.autoRedirect
-                        if (Vendor.isPerAppProxyAvailable() && Settings.perAppProxyEnabled) {
-                            val appList = Settings.getEffectivePerAppProxyList()
-                            if (Settings.getEffectivePerAppProxyMode() == Settings.PER_APP_PROXY_INCLUDE) {
+
+                        if (
+                            Vendor.isPerAppProxyAvailable() &&
+                            Settings.perAppProxyEnabled
+                        ) {
+                            val appList =
+                                Settings.getEffectivePerAppProxyList()
+
+                            if (
+                                Settings.getEffectivePerAppProxyMode() ==
+                                Settings.PER_APP_PROXY_INCLUDE
+                            ) {
                                 includePackage =
-                                    PlatformInterfaceWrapper.StringArray((appList + Application.application.packageName).iterator())
+                                    PlatformInterfaceWrapper.StringArray(
+                                        (
+                                            appList +
+                                                Application.application.packageName
+                                            ).iterator()
+                                    )
                             } else {
                                 excludePackage =
-                                    PlatformInterfaceWrapper.StringArray((appList - Application.application.packageName).iterator())
+                                    PlatformInterfaceWrapper.StringArray(
+                                        (
+                                            appList -
+                                                Application.application.packageName
+                                            ).iterator()
+                                    )
                             }
                         }
-                    },
+                    }
                 )
             } catch (e: Exception) {
-                stopAndAlert(Alert.CreateService, e.message)
+                stopAndAlert(
+                    Alert.CreateService,
+                    e.message
+                )
                 return
             }
 
@@ -177,6 +234,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
                     } else {
                         android.Manifest.permission.ACCESS_BACKGROUND_LOCATION
                     }
+
                 if (!service.hasPermission(wifiPermission)) {
                     stopAndAlert(Alert.RequestLocationPermission)
                     return
@@ -184,12 +242,29 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             }
 
             status.postValue(Status.Started)
+
             withContext(Dispatchers.Main) {
-                notification.show(lastProfileName, R.string.status_started)
+                notification.show(
+                    lastProfileName,
+                    R.string.status_started
+                )
             }
+
             notification.start()
+
+            Log.i(
+                TAG,
+                "Service start command completed for profile: $lastProfileName"
+            )
+
         } catch (e: Exception) {
-            stopAndAlert(Alert.StartService, e.message)
+            Log.e(TAG, "Failed to start service", e)
+
+            stopAndAlert(
+                Alert.StartService,
+                e.message
+            )
+
             return
         }
     }
@@ -197,11 +272,19 @@ class BoxService(private val service: Service, private val platformInterface: Pl
     override fun serviceStop() {
         notification.close()
         status.postValue(Status.Starting)
+
         val pfd = fileDescriptor
+
         if (pfd != null) {
-            pfd.close()
+            runCatching {
+                pfd.close()
+            }.onFailure {
+                Log.w(TAG, "Failed to close TUN descriptor", it)
+            }
+
             fileDescriptor = null
         }
+
         closeService()
     }
 
@@ -213,40 +296,100 @@ class BoxService(private val service: Service, private val platformInterface: Pl
 
     suspend fun serviceReload0() {
         val selectedProfileId = Settings.selectedProfile
+
         if (selectedProfileId == -1L) {
             stopAndAlert(Alert.EmptyConfiguration)
             return
         }
 
         val profile = ProfileManager.get(selectedProfileId)
+
         if (profile == null) {
             stopAndAlert(Alert.EmptyConfiguration)
             return
         }
 
         val content = File(profile.typed.path).readText()
+
         if (content.isBlank()) {
             stopAndAlert(Alert.EmptyConfiguration)
             return
         }
+
         lastProfileName = profile.name
+
+        // Keep the previous descriptor until the reload succeeds.
+        val previousTunDescriptor = fileDescriptor
+
         try {
             commandServer.startOrReloadService(
                 content,
                 OverrideOptions().apply {
                     autoRedirect = Settings.autoRedirect
-                    if (Vendor.isPerAppProxyAvailable() && Settings.perAppProxyEnabled) {
-                        val appList = Settings.getEffectivePerAppProxyList()
-                        if (Settings.getEffectivePerAppProxyMode() == Settings.PER_APP_PROXY_INCLUDE) {
-                            includePackage = PlatformInterfaceWrapper.StringArray((appList + Application.application.packageName).iterator())
+
+                    if (
+                        Vendor.isPerAppProxyAvailable() &&
+                        Settings.perAppProxyEnabled
+                    ) {
+                        val appList =
+                            Settings.getEffectivePerAppProxyList()
+
+                        if (
+                            Settings.getEffectivePerAppProxyMode() ==
+                            Settings.PER_APP_PROXY_INCLUDE
+                        ) {
+                            includePackage =
+                                PlatformInterfaceWrapper.StringArray(
+                                    (
+                                        appList +
+                                            Application.application.packageName
+                                        ).iterator()
+                                )
                         } else {
-                            excludePackage = PlatformInterfaceWrapper.StringArray((appList - Application.application.packageName).iterator())
+                            excludePackage =
+                                PlatformInterfaceWrapper.StringArray(
+                                    (
+                                        appList -
+                                            Application.application.packageName
+                                        ).iterator()
+                                )
                         }
                     }
-                },
+                }
             )
+
+            // Close the previous descriptor only after a new descriptor
+            // has replaced it successfully.
+            val currentTunDescriptor = fileDescriptor
+
+            if (
+                previousTunDescriptor != null &&
+                previousTunDescriptor !== currentTunDescriptor
+            ) {
+                runCatching {
+                    previousTunDescriptor.close()
+                }.onFailure {
+                    Log.w(
+                        TAG,
+                        "Failed to close previous TUN descriptor after reload",
+                        it
+                    )
+                }
+            }
+
+            Log.i(
+                TAG,
+                "Service reload completed for profile: $lastProfileName"
+            )
+
         } catch (e: Exception) {
-            stopAndAlert(Alert.CreateService, e.message)
+            Log.e(TAG, "Service reload failed", e)
+
+            stopAndAlert(
+                Alert.CreateService,
+                e.message
+            )
+
             return
         }
 
@@ -257,6 +400,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
                 } else {
                     android.Manifest.permission.ACCESS_BACKGROUND_LOCATION
                 }
+
             if (!service.hasPermission(wifiPermission)) {
                 stopAndAlert(Alert.RequestLocationPermission)
                 return
@@ -266,10 +410,12 @@ class BoxService(private val service: Service, private val platformInterface: Pl
 
     override fun getSystemProxyStatus(): SystemProxyStatus? {
         val status = SystemProxyStatus()
+
         if (service is VPNService) {
             status.available = service.systemProxyAvailable
             status.enabled = service.systemProxyEnabled
         }
+
         return status
     }
 
@@ -280,35 +426,52 @@ class BoxService(private val service: Service, private val platformInterface: Pl
     @RequiresApi(Build.VERSION_CODES.M)
     private fun serviceUpdateIdleMode() {
         if (::commandServer.isInitialized) {
-            idleModeUpdates.trySend(Application.powerManager.isDeviceIdleMode)
+            idleModeUpdates.trySend(
+                Application.powerManager.isDeviceIdleMode
+            )
         }
     }
 
     @OptIn(DelicateCoroutinesApi::class)
     private fun stopService() {
         if (status.value != Status.Started) return
+
         status.value = Status.Stopping
+
         if (receiverRegistered) {
             service.unregisterReceiver(receiver)
             receiverRegistered = false
         }
+
         notification.close()
+
         GlobalScope.launch(Dispatchers.IO) {
             val pfd = fileDescriptor
+
             if (pfd != null) {
-                pfd.close()
+                runCatching {
+                    pfd.close()
+                }.onFailure {
+                    Log.w(TAG, "Failed to close TUN descriptor", it)
+                }
+
                 fileDescriptor = null
             }
+
             DefaultNetworkMonitor.stop()
             closeService()
+
             commandServer.apply {
                 close()
-//                Seq.destroyRef(refnum)
+                // Seq.destroyRef(refnum)
             }
+
             Libbox.discardPowerReportDraft()
             PowerReportManager.refresh()
+
             Settings.startedByUser = false
             Settings.dataStore.flush()
+
             withContext(Dispatchers.Main) {
                 status.value = Status.Stopped
                 service.stopSelf()
@@ -320,32 +483,53 @@ class BoxService(private val service: Service, private val platformInterface: Pl
         runCatching {
             commandServer.closeService()
         }.onFailure {
-            commandServer.setError("android: close service: ${it.message}")
+            commandServer.setError(
+                "android: close service: ${it.message}"
+            )
         }
     }
 
-    private suspend fun stopAndAlert(type: Alert, message: String? = null) {
+    private suspend fun stopAndAlert(
+        type: Alert,
+        message: String? = null
+    ) {
         Settings.startedByUser = false
         Settings.dataStore.flush()
+
         val pfd = fileDescriptor
+
         if (pfd != null) {
-            pfd.close()
+            runCatching {
+                pfd.close()
+            }.onFailure {
+                Log.w(TAG, "Failed to close TUN descriptor", it)
+            }
+
             fileDescriptor = null
         }
+
         DefaultNetworkMonitor.stop()
+
         if (::commandServer.isInitialized) {
             closeService()
             commandServer.close()
         }
+
         withContext(Dispatchers.Main) {
             if (receiverRegistered) {
                 service.unregisterReceiver(receiver)
                 receiverRegistered = false
             }
+
             notification.close()
+
             binder.broadcast { callback ->
-                callback.onServiceAlert(type.ordinal, message)
+                callback.onServiceAlert(
+                    type.ordinal,
+                    message
+                )
             }
+
             status.value = Status.Stopped
             service.stopSelf()
         }
@@ -354,9 +538,16 @@ class BoxService(private val service: Service, private val platformInterface: Pl
     @OptIn(DelicateCoroutinesApi::class)
     @Suppress("SameReturnValue")
     internal fun onStartCommand(): Int {
-        if (status.value != Status.Stopped) return Service.START_NOT_STICKY
+        if (status.value != Status.Stopped) {
+            return Service.START_NOT_STICKY
+        }
+
         status.value = Status.Starting
-        notification.show(lastProfileName, R.string.status_starting)
+
+        notification.show(
+            lastProfileName,
+            R.string.status_starting
+        )
 
         if (!receiverRegistered) {
             ContextCompat.registerReceiver(
@@ -364,26 +555,37 @@ class BoxService(private val service: Service, private val platformInterface: Pl
                 receiver,
                 IntentFilter().apply {
                     addAction(Action.SERVICE_CLOSE)
+
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        addAction(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED)
+                        addAction(
+                            PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED
+                        )
                     }
                 },
-                ContextCompat.RECEIVER_NOT_EXPORTED,
+                ContextCompat.RECEIVER_NOT_EXPORTED
             )
+
             receiverRegistered = true
         }
 
         GlobalScope.launch(Dispatchers.IO) {
             Settings.startedByUser = true
+
             try {
                 Application.application.setupLibbox()
                 startCommandServer()
+
             } catch (e: Exception) {
-                stopAndAlert(Alert.StartCommandServer, e.message)
+                stopAndAlert(
+                    Alert.StartCommandServer,
+                    e.message
+                )
                 return@launch
             }
+
             startService()
         }
+
         return Service.START_NOT_STICKY
     }
 
@@ -401,15 +603,22 @@ class BoxService(private val service: Service, private val platformInterface: Pl
 
     internal fun sendNotification(notification: Notification) {
         val channel = "notification-${notification.typeID}"
+
         val builder =
-            NotificationCompat.Builder(service, channel).setShowWhen(false)
-                .setContentTitle(notification.title).setContentText(notification.body)
-                .setOnlyAlertOnce(true).setSmallIcon(R.drawable.ic_menu)
+            NotificationCompat.Builder(service, channel)
+                .setShowWhen(false)
+                .setContentTitle(notification.title)
+                .setContentText(notification.body)
+                .setOnlyAlertOnce(true)
+                .setSmallIcon(R.drawable.ic_menu)
                 .setCategory(NotificationCompat.CATEGORY_EVENT)
-                .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setAutoCancel(true)
+
         if (!notification.subtitle.isNullOrBlank()) {
             builder.setContentInfo(notification.subtitle)
         }
+
         if (!notification.openURL.isNullOrBlank()) {
             builder.setContentIntent(
                 PendingIntent.getActivity(
@@ -417,32 +626,47 @@ class BoxService(private val service: Service, private val platformInterface: Pl
                     0,
                     Intent(
                         service,
-                        MainActivity::class.java,
+                        MainActivity::class.java
                     ).apply {
-                        setAction(Action.OPEN_URL).setData(Uri.parse(notification.openURL))
-                        setFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                        setAction(Action.OPEN_URL)
+                        setData(Uri.parse(notification.openURL))
+                        setFlags(
+                            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                        )
                     },
-                    ServiceNotification.flags,
-                ),
+                    ServiceNotification.flags
+                )
             )
         }
+
         GlobalScope.launch(Dispatchers.Main) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 Application.notification.createNotificationChannel(
                     NotificationChannel(
                         channel,
                         notification.typeName,
-                        NotificationManager.IMPORTANCE_HIGH,
-                    ),
+                        NotificationManager.IMPORTANCE_HIGH
+                    )
                 )
             }
-            Application.notification.notify(notification.identifier, notification.typeID, builder.build())
+
+            Application.notification.notify(
+                notification.identifier,
+                notification.typeID,
+                builder.build()
+            )
         }
     }
 
-    internal fun cancelNotification(identifier: String, typeID: Int) {
+    internal fun cancelNotification(
+        identifier: String,
+        typeID: Int
+    ) {
         GlobalScope.launch(Dispatchers.Main) {
-            Application.notification.cancel(identifier, typeID)
+            Application.notification.cancel(
+                identifier,
+                typeID
+            )
         }
     }
 
