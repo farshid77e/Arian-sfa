@@ -1,4 +1,3 @@
-
 name: Build Arian VPN APK
 
 on:
@@ -69,7 +68,7 @@ jobs:
 
           mkdir -p "${TOOLS_DIR}/latest"
 
-          cp -a "${TEMP_DIR}/cmdline-tools/." "${TOOLS_DIR}/latest/"
+          cp -R "${TEMP_DIR}/cmdline-tools/." "${TOOLS_DIR}/latest/"
 
           SDKMANAGER="${TOOLS_DIR}/latest/bin/sdkmanager"
 
