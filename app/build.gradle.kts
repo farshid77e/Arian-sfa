@@ -60,7 +60,7 @@ fun getVersionProps(propName: String): String {
 
 android {
     namespace = "io.nekohasekai.sfa"
-    compileSdk = 37
+    compileSdk = 36
 
     ndkVersion = "28.0.13004108"
 
@@ -72,7 +72,7 @@ android {
     defaultConfig {
         applicationId = "com.arian.vpn"
         minSdk = 24
-        targetSdk = 37
+        targetSdk = 36
         versionCode = getVersionProps("VERSION_CODE").toInt()
         versionName = getVersionProps("VERSION_NAME")
         base.archivesName.set("ArianVPN-${versionName}")
