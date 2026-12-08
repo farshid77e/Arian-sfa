@@ -349,7 +349,6 @@ class MainActivity :
         }
     }
 
-    
     private fun startService0() {
         lifecycleScope.launch(Dispatchers.IO) {
             try {
@@ -386,33 +385,6 @@ class MainActivity :
         }
     }
 
-    private suspend fun restartServiceForApplyChange() {
-        if (currentServiceStatus != Status.Started) return
-
-        BoxService.stop()
-
-        val result = withTimeoutOrNull(15_000L) {
-            while (
-                currentServiceStatus == Status.Started ||
-                currentServiceStatus == Status.Stopping
-            ) {
-                delay(100L)
-            }
-
-            currentServiceStatus
-        }
-
-        when (result) {
-            Status.Stopped -> startService()
-            Status.Starting -> Unit
-            else -> onServiceAlert(
-                Alert.StartService,
-                "The service did not stop within 15 seconds. Please try again."
-            )
-        }
-    }
-
-    
     private suspend fun prepare() = withContext(Dispatchers.Main) {
         try {
             val intent = VpnService.prepare(this@MainActivity)
@@ -1165,4 +1137,537 @@ class MainActivity :
                             } else if (currentServiceStatus == Status.Stopped) {
                                 FloatingActionButton(
                                     onClick = { startService() },
-                                    containerColor = Material
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.PlayArrow,
+                                        contentDescription = stringResource(R.string.action_start),
+                                    )
+                                }
+                            } else {
+                                ExtendedFloatingActionButton(
+                                    onClick = {
+                                        if (isRunning || isStopping) {
+                                            dashboardViewModel.toggleService()
+                                        } else {
+                                            startService()
+                                        }
+                                    },
+                                    icon = {
+                                        Icon(
+                                            imageVector =
+                                            if (isRunning || isStopping) {
+                                                Icons.Default.Stop
+                                            } else {
+                                                Icons.Default.PlayArrow
+                                            },
+                                            contentDescription =
+                                            if (isRunning || isStopping) {
+                                                stringResource(R.string.stop)
+                                            } else {
+                                                stringResource(R.string.action_start)
+                                            },
+                                        )
+                                    },
+                                    text = {
+                                        when {
+                                            isRunning && dashboardUiState.serviceStartTime != null -> {
+                                                UptimeText(startTime = dashboardUiState.serviceStartTime!!)
+                                            }
+                                            currentServiceStatus == Status.Started -> {
+                                                Text(
+                                                    text = stringResource(R.string.status_started),
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                )
+                                            }
+                                            currentServiceStatus == Status.Starting -> {
+                                                Text(
+                                                    text = stringResource(R.string.status_starting),
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                )
+                                            }
+                                            currentServiceStatus == Status.Stopping -> {
+                                                Text(
+                                                    text = stringResource(R.string.status_stopping),
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                )
+                                            }
+                                            else -> {
+                                                Text(
+                                                    text = stringResource(R.string.action_start),
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                )
+                                            }
+                                        }
+                                    },
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.height(64.dp),
+                                )
+                            }
+                        }
+                    } else {
+                        // Start FAB (shown when service is stopped and a profile is selected)
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = !isRemote &&
+                                currentServiceStatus == Status.Stopped &&
+                                dashboardUiState.selectedProfileId != -1L &&
+                                !isSubScreen,
+                            enter = scaleIn(),
+                            exit = scaleOut(),
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(bottom = bottomOverlayPadding)
+                                .padding(16.dp),
+                        ) {
+                            FloatingActionButton(
+                                onClick = { startService() },
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PlayArrow,
+                                    contentDescription = stringResource(R.string.action_start),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        val crashReportUnreadCount by CrashReportManager.unreadCount.collectAsState()
+        val oomReportUnreadCount by OOMReportManager.unreadCount.collectAsState()
+        val powerReportUnreadCount by PowerReportManager.unreadCount.collectAsState()
+        // The crash/OOM report entries are hidden in remote control mode.
+        val toolsUnreadCount =
+            (if (isRemote) 0 else crashReportUnreadCount + oomReportUnreadCount + powerReportUnreadCount) + taildropUnreadCount
+
+        LaunchedEffect(Unit) {
+            withContext(Dispatchers.IO) {
+                CrashReportManager.refresh()
+                OOMReportManager.refresh()
+                PowerReportManager.refresh()
+            }
+        }
+
+        CompositionLocalProvider(LocalTopBarController provides topBarController) {
+            if (useNavigationRail) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    Surface(tonalElevation = 1.dp) {
+                        NavigationRail(
+                            modifier = Modifier.fillMaxHeight(),
+                        ) {
+                            val hasUpdate by UpdateState.hasUpdate
+                            railScreens.forEach { screen ->
+                                val selected = currentRootRoute == screen.route
+
+                                NavigationRailItem(
+                                    icon = {
+                                        if (screen == Screen.Settings && hasUpdate) {
+                                            BadgedBox(badge = { Badge(containerColor = MaterialTheme.colorScheme.primary) }) {
+                                                Icon(screen.icon, contentDescription = null)
+                                            }
+                                        } else if (screen == Screen.Tools && taildropFailedCount > 0) {
+                                            BadgedBox(badge = { Badge(containerColor = MaterialTheme.colorScheme.error) { Text("!") } }) {
+                                                Icon(screen.icon, contentDescription = null)
+                                            }
+                                        } else if (screen == Screen.Tools && toolsUnreadCount > 0) {
+                                            BadgedBox(badge = { Badge(containerColor = MaterialTheme.colorScheme.error) { Text("$toolsUnreadCount") } }) {
+                                                Icon(screen.icon, contentDescription = null)
+                                            }
+                                        } else {
+                                            Icon(screen.icon, contentDescription = null)
+                                        }
+                                    },
+                                    label = { Text(stringResource(screen.titleRes)) },
+                                    selected = selected,
+                                    onClick = {
+                                        navController.navigate(screen.route) {
+                                            popUpTo(navController.graph.findStartDestination().id) {
+                                                saveState = true
+                                            }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    Scaffold(
+                        modifier = Modifier
+                            .weight(1f)
+                            .consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)),
+                        contentWindowInsets = ScaffoldDefaults.contentWindowInsets.exclude(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Start),
+                        ),
+                        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                        topBar = topBarContent,
+                    ) { paddingValues ->
+                        scaffoldContent(paddingValues)
+                    }
+                }
+            } else {
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                    topBar = topBarContent,
+                    bottomBar = {
+                        if (!isSubScreen) {
+                            val hasUpdate by UpdateState.hasUpdate
+                            NavigationBar {
+                                bottomNavigationScreens.forEach { screen ->
+                                    NavigationBarItem(
+                                        icon = {
+                                            if (screen == Screen.Settings && hasUpdate) {
+                                                BadgedBox(badge = { Badge(containerColor = MaterialTheme.colorScheme.primary) }) {
+                                                    Icon(screen.icon, contentDescription = null)
+                                                }
+                                            } else if (screen == Screen.Tools && taildropFailedCount > 0) {
+                                                BadgedBox(badge = { Badge(containerColor = MaterialTheme.colorScheme.error) { Text("!") } }) {
+                                                    Icon(screen.icon, contentDescription = null)
+                                                }
+                                            } else if (screen == Screen.Tools && toolsUnreadCount > 0) {
+                                                BadgedBox(badge = { Badge(containerColor = MaterialTheme.colorScheme.error) { Text("$toolsUnreadCount") } }) {
+                                                    Icon(screen.icon, contentDescription = null)
+                                                }
+                                            } else {
+                                                Icon(screen.icon, contentDescription = null)
+                                            }
+                                        },
+                                        label = { Text(stringResource(screen.titleRes)) },
+                                        selected =
+                                        currentDestination?.hierarchy?.any {
+                                            it.route == screen.route
+                                        } == true,
+                                        onClick = {
+                                            navController.navigate(screen.route) {
+                                                // Pop up to the start destination of the graph to
+                                                // avoid building up a large stack of destinations
+                                                popUpTo(navController.graph.findStartDestination().id) {
+                                                    saveState = true
+                                                }
+                                                // Avoid multiple copies of the same destination
+                                                launchSingleTop = true
+                                                // Restore state when reselecting a previously selected item
+                                                restoreState = true
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    },
+                ) { paddingValues ->
+                    scaffoldContent(paddingValues)
+                }
+            }
+        }
+
+        LaunchedEffect(dashboardUiState.hasGroups) {
+            if (!dashboardUiState.hasGroups) {
+                showGroupsSheet = false
+            }
+        }
+        LaunchedEffect(connectionsAvailable) {
+            if (!connectionsAvailable) {
+                showConnectionsSheet = false
+            }
+        }
+
+        // Groups ModalBottomSheet
+        if (showGroupsSheet && !useNavigationRail) {
+            val groupsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            val groupsViewModel: GroupsViewModel = viewModel(
+                factory = object : ViewModelProvider.Factory {
+                    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                        @Suppress("UNCHECKED_CAST")
+                        return GroupsViewModel(dashboardViewModel.commandClient) as T
+                    }
+                },
+            )
+            val groupsUiState by groupsViewModel.uiState.collectAsState()
+            val allCollapsed = groupsUiState.expandedGroups.isEmpty()
+
+            ModalBottomSheet(
+                onDismissRequest = { showGroupsSheet = false },
+                sheetState = groupsSheetState,
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight(),
+                ) {
+                    // Groups content
+                    GroupsCard(
+                        serviceStatus = currentServiceStatus,
+                        commandClient = dashboardViewModel.commandClient,
+                        viewModel = groupsViewModel,
+                        listHeaderContent = {
+                            Row(
+                                modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.title_groups),
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                if (groupsUiState.groups.isNotEmpty()) {
+                                    IconButton(onClick = { groupsViewModel.toggleAllGroups() }) {
+                                        Icon(
+                                            imageVector = if (allCollapsed) {
+                                                Icons.Default.UnfoldMore
+                                            } else {
+                                                Icons.Default.UnfoldLess
+                                            },
+                                            contentDescription = if (allCollapsed) {
+                                                stringResource(R.string.expand_all)
+                                            } else {
+                                                stringResource(R.string.collapse_all)
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        asSheet = true,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+
+        // Connections ModalBottomSheet
+        if (showConnectionsSheet && !useNavigationRail) {
+            val connectionsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            val connectionsViewModel: ConnectionsViewModel = viewModel()
+            val connectionsUiState by connectionsViewModel.uiState.collectAsState()
+            var selectedConnectionId by remember { mutableStateOf<String?>(null) }
+            val selectedConnection = connectionsUiState.allConnections.find { it.id == selectedConnectionId }
+            var cachedConnection by remember { mutableStateOf<Connection?>(null) }
+            if (selectedConnection != null) {
+                cachedConnection = selectedConnection
+            } else if (selectedConnectionId != null && cachedConnection?.isActive == true) {
+                cachedConnection = cachedConnection?.copy(closedAt = System.currentTimeMillis())
+            }
+            val displayConnection = if (selectedConnectionId != null) cachedConnection else null
+
+            LaunchedEffect(Unit) {
+                connectionsViewModel.setVisible(true)
+            }
+
+            DisposableEffect(Unit) {
+                onDispose {
+                    connectionsViewModel.setVisible(false)
+                }
+            }
+
+            ModalBottomSheet(
+                onDismissRequest = {
+                    showConnectionsSheet = false
+                    selectedConnectionId = null
+                },
+                sheetState = connectionsSheetState,
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight(),
+                ) {
+                    if (displayConnection != null) {
+                        BackHandler {
+                            selectedConnectionId = null
+                        }
+                        ConnectionDetailsScreen(
+                            connection = displayConnection,
+                            onBack = { selectedConnectionId = null },
+                            onClose = {
+                                selectedConnectionId?.let { connectionsViewModel.closeConnection(it) }
+                            },
+                            asSheet = true,
+                        )
+                    } else {
+                        ConnectionsPage(
+                            serviceStatus = currentServiceStatus,
+                            viewModel = connectionsViewModel,
+                            asSheet = true,
+                            showTitle = true,
+                            onConnectionClick = { selectedConnectionId = it },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onServiceStatusChanged(status: Status) {
+        currentServiceStatus = status
+    }
+
+    fun reconnect() {
+        connection.reconnect()
+    }
+
+    override fun onServiceAlert(type: Alert, message: String?) {
+        when (type) {
+            Alert.RequestLocationPermission -> {
+                return requestLocationPermission()
+            }
+
+            else -> {
+                currentAlert = Pair(type, message)
+            }
+        }
+    }
+
+    private fun requestLocationPermission() {
+        if (!hasPermission(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            requestFineLocationPermission()
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            requestBackgroundLocationPermission()
+        }
+    }
+
+    private fun requestFineLocationPermission() {
+        // Show location permission dialog in Compose UI
+        showLocationPermissionDialog = true
+    }
+
+    private fun requestBackgroundLocationPermission() {
+        // Show background location permission dialog in Compose UI
+        showBackgroundLocationDialog = true
+    }
+
+    private suspend fun restartServiceForApplyChange() {
+        if (currentServiceStatus != Status.Started) return
+
+        BoxService.stop()
+
+        val result = withTimeoutOrNull(15_000L) {
+            while (
+                currentServiceStatus == Status.Started ||
+                currentServiceStatus == Status.Stopping
+            ) {
+                delay(100L)
+            }
+
+            currentServiceStatus
+        }
+
+        when (result) {
+            Status.Stopped -> startService()
+            Status.Starting -> Unit
+            else -> onServiceAlert(
+                Alert.StartService,
+                "The service did not stop within 15 seconds. Please try again."
+            )
+        }
+    }
+
+    override fun onDestroy() {
+        connection.disconnect()
+        super.onDestroy()
+    }
+
+    @Composable
+    private fun ServiceAlertDialog(alertType: Alert, message: String?, onDismiss: () -> Unit) {
+        val title =
+            when (alertType) {
+                Alert.RequestNotificationPermission -> stringResource(R.string.notification_permission_title)
+                Alert.StartCommandServer -> stringResource(R.string.error_start_command_server)
+                Alert.CreateService -> stringResource(R.string.error_create_service)
+                Alert.StartService -> stringResource(R.string.error_start_service)
+                else -> null
+            }
+
+        val dialogMessage =
+            when (alertType) {
+                Alert.RequestVPNPermission -> stringResource(R.string.error_missing_vpn_permission)
+                Alert.RequestNotificationPermission -> stringResource(R.string.notification_permission_required_description)
+                Alert.EmptyConfiguration -> stringResource(R.string.error_empty_configuration)
+                else -> message
+            }
+
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = title?.let { { Text(text = it) } },
+            text = dialogMessage?.let { { Text(text = it) } },
+            confirmButton = {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.ok))
+                }
+            },
+        )
+    }
+
+    @Composable
+    private fun LocationPermissionDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(R.string.location_permission_title)) },
+            text = { Text(AnnotatedString.fromHtml(stringResource(R.string.location_permission_description))) },
+            confirmButton = {
+                TextButton(onClick = onConfirm) {
+                    Text(stringResource(R.string.ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.no_thanks))
+                }
+            },
+        )
+    }
+
+    @Composable
+    private fun BackgroundLocationPermissionDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(R.string.location_permission_title)) },
+            text = { Text(AnnotatedString.fromHtml(stringResource(R.string.location_permission_background_description))) },
+            confirmButton = {
+                TextButton(onClick = onConfirm) {
+                    Text(stringResource(R.string.ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.no_thanks))
+                }
+            },
+        )
+    }
+
+    @Composable
+    private fun LocalNetworkPermissionDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(R.string.local_network_permission_title)) },
+            text = { Text(stringResource(R.string.local_network_permission_description)) },
+            confirmButton = {
+                TextButton(onClick = onConfirm) {
+                    Text(stringResource(R.string.ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.no_thanks))
+                }
+            },
+        )
+    }
+}
