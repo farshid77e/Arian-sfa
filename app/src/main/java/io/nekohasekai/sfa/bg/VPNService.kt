@@ -81,7 +81,6 @@ class VPNService :
             builder.allowBypass()
         }
 
-        // Save address availability before consuming iterators.
         val inet4Address = options.inet4Address
         val hasInet4Address = inet4Address.hasNext()
 
@@ -253,12 +252,28 @@ class VPNService :
             systemProxyEnabled = false
         }
 
-        val pfd = builder.establish()
-            ?: error(
-                "android: the application is not prepared or is revoked"
+        val pfd = try {
+            builder.establish()
+                ?: error(
+                    "android: the application is not prepared or is revoked"
+                )
+        } catch (e: Exception) {
+            Log.e(
+                TAG,
+                "Failed to establish Android VPN TUN",
+                e
             )
+            throw e
+        }
 
         service.fileDescriptor = pfd
+
+        Log.i(
+            TAG,
+            "Android VPN TUN established successfully: " +
+                "fd=${pfd.fd}, mtu=${options.mtu}, " +
+                "autoRoute=${options.autoRoute}"
+        )
 
         return pfd.fd
     }
