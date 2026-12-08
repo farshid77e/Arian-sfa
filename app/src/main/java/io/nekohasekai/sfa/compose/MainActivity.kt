@@ -155,6 +155,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 class MainActivity :
     AppCompatActivity(),
@@ -350,17 +351,37 @@ class MainActivity :
 
     private fun startService0() {
         lifecycleScope.launch(Dispatchers.IO) {
-            Settings.rebuildServiceMode()
-            if (Settings.serviceMode == ServiceMode.VPN) {
-                if (prepare()) {
-                    return@launch
+            try {
+                Settings.rebuildServiceMode()
+
+                if (Settings.serviceMode == ServiceMode.VPN) {
+                    if (prepare()) {
+                        return@launch
+                    }
+                }
+
+                val serviceIntent = Intent(
+                    Application.application,
+                    Settings.serviceClass()
+                )
+
+                withContext(Dispatchers.Main) {
+                    ContextCompat.startForegroundService(
+                        this@MainActivity,
+                        serviceIntent
+                    )
+                }
+
+                Settings.startedByUser = true
+
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    onServiceAlert(
+                        Alert.StartService,
+                        e.message ?: e.toString()
+                    )
                 }
             }
-            val intent = Intent(Application.application, Settings.serviceClass())
-            withContext(Dispatchers.Main) {
-                ContextCompat.startForegroundService(this@MainActivity, intent)
-            }
-            Settings.startedByUser = true
         }
     }
 
@@ -1532,26 +1553,28 @@ class MainActivity :
     }
 
     private suspend fun restartServiceForApplyChange() {
-        if (currentServiceStatus != Status.Started) {
-            return
-        }
+        if (currentServiceStatus != Status.Started) return
 
         BoxService.stop()
-        while (true) {
-            when (currentServiceStatus) {
-                Status.Stopped -> {
-                    startService()
-                    return
-                }
 
-                Status.Starting -> {
-                    return
-                }
-
-                Status.Started, Status.Stopping -> {
-                    delay(100L)
-                }
+        val result = withTimeoutOrNull(15_000L) {
+            while (
+                currentServiceStatus == Status.Started ||
+                currentServiceStatus == Status.Stopping
+            ) {
+                delay(100L)
             }
+
+            currentServiceStatus
+        }
+
+        when (result) {
+            Status.Stopped -> startService()
+            Status.Starting -> Unit
+            else -> onServiceAlert(
+                Alert.StartService,
+                "The service did not stop within 15 seconds. Please try again."
+            )
         }
     }
 
