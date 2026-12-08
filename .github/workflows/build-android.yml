@@ -48,18 +48,47 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android SDK packages
+      - name: Install Android Command-line Tools
         run: |
           set -euo pipefail
 
-          yes | sdkmanager --licenses
+          SDK_ROOT="${ANDROID_HOME}"
+          TOOLS_DIR="${SDK_ROOT}/cmdline-tools"
+          TEMP_DIR="${RUNNER_TEMP}/android-cli"
 
-          sdkmanager \
+          mkdir -p "${TOOLS_DIR}" "${TEMP_DIR}"
+
+          curl -fL \
+            "https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip" \
+            -o "${TEMP_DIR}/commandline-tools.zip"
+
+          echo "4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583  ${TEMP_DIR}/commandline-tools.zip" \
+            | sha256sum -c -
+
+          unzip -q "${TEMP_DIR}/commandline-tools.zip" -d "${TEMP_DIR}"
+
+          mkdir -p "${TOOLS_DIR}/latest"
+
+          cp -a "${TEMP_DIR}/cmdline-tools/." "${TOOLS_DIR}/latest/"
+
+          SDKMANAGER="${TOOLS_DIR}/latest/bin/sdkmanager"
+
+          test -x "${SDKMANAGER}"
+
+          echo "Android SDK: ${SDK_ROOT}"
+          "${SDKMANAGER}" --version
+
+          set +o pipefail
+          yes | "${SDKMANAGER}" --sdk_root="${SDK_ROOT}" --licenses
+          set -o pipefail
+
+          "${SDKMANAGER}" \
+            --sdk_root="${SDK_ROOT}" \
             "platform-tools" \
             "platforms;android-37"
 
-          test -d "$ANDROID_HOME/platforms/android-37"
-          test -d "$ANDROID_HOME/platform-tools"
+          test -d "${SDK_ROOT}/platforms/android-37"
+          test -d "${SDK_ROOT}/platform-tools"
 
       - name: Setup Android NDK
         id: setup-ndk
