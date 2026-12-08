@@ -1,0 +1,44 @@
+name: Restore damaged source files
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout dev
+        uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 0
+
+      - name: Restore original files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          BRANCH="repair/restore-source-files-${GITHUB_RUN_ID}"
+          git switch -c "$BRANCH"
+
+          git revert --no-edit 44507d529971922fb8539f6b670ce5ee4b23f5f0
+          git revert --no-edit 1351702f11b4a026522182ae69765adf6a208a14
+
+          git push origin "$BRANCH"
+
+          echo "BRANCH=$BRANCH" >> "$GITHUB_ENV"
+
+      - name: Create pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr create \
+            --base dev \
+            --head "$BRANCH" \
+            --title "Restore damaged source files" \
+            --body "Restores the complete MainActivity and ShareLinkParser implementations."
