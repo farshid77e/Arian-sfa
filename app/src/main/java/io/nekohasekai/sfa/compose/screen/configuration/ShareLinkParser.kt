@@ -63,6 +63,24 @@ object ShareLinkParser {
         }
 
         config.put("inbounds", inbounds)
+
+        val tunUsesAutoRoute = (0 until inbounds.length()).any { index ->
+            val inbound = inbounds.optJSONObject(index)
+
+            inbound?.optString("type") == "tun" &&
+                inbound.optBoolean("auto_route", false)
+        }
+
+        if (tunUsesAutoRoute) {
+            val route = config.optJSONObject("route") ?: JSONObject()
+
+            if (!route.has("auto_detect_interface")) {
+                route.put("auto_detect_interface", true)
+            }
+
+            config.put("route", route)
+        }
+
         return config.toString(2)
     }
 
@@ -557,10 +575,7 @@ object ShareLinkParser {
 
         if (!plugin.isNullOrBlank()) {
             val pluginName = plugin.substringBefore(';')
-            val pluginOptions = plugin.substringAfter(
-                ';',
-                ""
-            )
+            val pluginOptions = plugin.substringAfter(';', "")
 
             node.put("plugin", pluginName)
 
@@ -655,9 +670,7 @@ object ShareLinkParser {
         }
 
         val userInfo = uri.userInfo
-            ?: error("TUIC credentials are missing."
-
-            )
+            ?: error("TUIC credentials are missing.")
 
         val credentials = Uri.decode(userInfo)
         val separator = credentials.indexOf(':')
