@@ -349,66 +349,70 @@ class MainActivity :
         }
     }
 
+    
     private fun startService0() {
-    lifecycleScope.launch(Dispatchers.IO) {
-        try {
-            Settings.rebuildServiceMode()
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                Settings.rebuildServiceMode()
 
-            if (Settings.serviceMode == ServiceMode.VPN) {
-                if (prepare()) {
-                    return@launch
+                if (Settings.serviceMode == ServiceMode.VPN) {
+                    if (prepare()) {
+                        return@launch
+                    }
+                }
+
+                val serviceIntent = Intent(
+                    Application.application,
+                    Settings.serviceClass()
+                )
+
+                withContext(Dispatchers.Main) {
+                    ContextCompat.startForegroundService(
+                        this@MainActivity,
+                        serviceIntent
+                    )
+                }
+
+                Settings.startedByUser = true
+
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    onServiceAlert(
+                        Alert.StartService,
+                        e.message ?: e.toString()
+                    )
                 }
             }
-
-            val serviceIntent = Intent(
-                Application.application,
-                Settings.serviceClass()
-            )
-
-            withContext(Dispatchers.Main) {
-                ContextCompat.startForegroundService(
-                    this@MainActivity,
-                    serviceIntent
-                )
-            }
-
-            Settings.startedByUser = true
-
-        } catch (e: Exception) {
-            withContext(Dispatchers.Main) {
-                onServiceAlert(
-                    Alert.StartService,
-                    e.message ?: e.toString()
-                )
-            }
         }
     }
+
     private suspend fun restartServiceForApplyChange() {
-    if (currentServiceStatus != Status.Started) return
+        if (currentServiceStatus != Status.Started) return
 
-    BoxService.stop()
+        BoxService.stop()
 
-    val result = withTimeoutOrNull(15_000L) {
-        while (
-            currentServiceStatus == Status.Started ||
-            currentServiceStatus == Status.Stopping
-        ) {
-            delay(100L)
+        val result = withTimeoutOrNull(15_000L) {
+            while (
+                currentServiceStatus == Status.Started ||
+                currentServiceStatus == Status.Stopping
+            ) {
+                delay(100L)
+            }
+
+            currentServiceStatus
         }
 
-        currentServiceStatus
+        when (result) {
+            Status.Stopped -> startService()
+            Status.Starting -> Unit
+            else -> onServiceAlert(
+                Alert.StartService,
+                "The service did not stop within 15 seconds. Please try again."
+            )
+        }
     }
 
-    when (result) {
-        Status.Stopped -> startService()
-        Status.Starting -> Unit
-        else -> onServiceAlert(
-            Alert.StartService,
-            "The service did not stop within 15 seconds. Please try again."
-        )
-    }
-    }
-
+    
     private suspend fun prepare() = withContext(Dispatchers.Main) {
         try {
             val intent = VpnService.prepare(this@MainActivity)
