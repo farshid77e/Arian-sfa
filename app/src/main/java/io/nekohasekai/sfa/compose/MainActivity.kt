@@ -155,6 +155,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 class MainActivity :
     AppCompatActivity(),
@@ -349,18 +350,37 @@ class MainActivity :
     }
 
     private fun startService0() {
-        lifecycleScope.launch(Dispatchers.IO) {
+    lifecycleScope.launch(Dispatchers.IO) {
+        try {
             Settings.rebuildServiceMode()
+
             if (Settings.serviceMode == ServiceMode.VPN) {
                 if (prepare()) {
                     return@launch
                 }
             }
-            val intent = Intent(Application.application, Settings.serviceClass())
+
+            val serviceIntent = Intent(
+                Application.application,
+                Settings.serviceClass()
+            )
+
             withContext(Dispatchers.Main) {
-                ContextCompat.startForegroundService(this@MainActivity, intent)
+                ContextCompat.startForegroundService(
+                    this@MainActivity,
+                    serviceIntent
+                )
             }
+
             Settings.startedByUser = true
+
+        } catch (e: Exception) {
+            withContext(Dispatchers.Main) {
+                onServiceAlert(
+                    Alert.StartService,
+                    e.message ?: e.toString()
+                )
+            }
         }
     }
     private suspend fun restartServiceForApplyChange() {
