@@ -1229,7 +1229,9 @@ AnimatedVisibility(
     )
 }
         }
-
+                }
+            }
+        }
         val crashReportUnreadCount by CrashReportManager.unreadCount.collectAsState()
         val oomReportUnreadCount by OOMReportManager.unreadCount.collectAsState()
         val powerReportUnreadCount by PowerReportManager.unreadCount.collectAsState()
