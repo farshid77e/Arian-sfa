@@ -248,12 +248,7 @@ fun ProfilesCard(
                 Surface(
                     onClick = onShowAddProfileSheet,
                     shape = RoundedCornerShape(12.dp),
-                    color = if (isSystemInDarkTheme()) {
-                        lerp(
-                            MaterialTheme.colorScheme.surfaceContainerHighest,
-                            MaterialTheme.colorScheme.surfaceContainerHigh,
-                            0.5f,
-                        )
+                    color = Color(0xFF193A55),
                     } else {
                         MaterialTheme.colorScheme.surfaceDim
                     },
@@ -756,12 +751,7 @@ private fun ActionButton(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(12.dp),
-        color = if (isSystemInDarkTheme()) {
-            lerp(
-                MaterialTheme.colorScheme.surfaceContainerHighest,
-                MaterialTheme.colorScheme.surfaceContainerHigh,
-                0.5f,
-            )
+        color = Color(0xFF193A55),
         } else {
             MaterialTheme.colorScheme.surfaceDim
         },
