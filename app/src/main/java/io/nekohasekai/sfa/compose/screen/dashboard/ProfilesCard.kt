@@ -246,14 +246,11 @@ fun ProfilesCard(
                 }
 
                 Surface(
-                    onClick = onShowAddProfileSheet,
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF193A55),
-                    } else {
-                        MaterialTheme.colorScheme.surfaceDim
-                    },
-                    modifier = Modifier.size(44.dp),
-                ) {
+                 onClick = onShowAddProfileSheet,
+                 shape = RoundedCornerShape(12.dp),
+                 color = MaterialTheme.colorScheme.primaryContainer,
+                 modifier = Modifier.size(44.dp),
+                ){
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Default.Add,
