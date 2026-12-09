@@ -744,11 +744,12 @@ private fun ActionButton(
     enabled: Boolean = true,
     isLoading: Boolean = false,
 ) {
-    Surface(
+        Surface(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(12.dp),
-        color = Color(0xFF193A55),
+        color = if (enabled) {
+            Color(0xFF193A55)
         } else {
             MaterialTheme.colorScheme.surfaceDim
         },
