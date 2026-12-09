@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -99,15 +100,15 @@ fun NeonConnectionButton(
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            onClick = {
-                when (status) {
-                    Status.Stopped -> onStart()
-                    Status.Started -> onStop()
-                    else -> Unit
-                }
-            },
-            enabled = canToggle,
-            modifier = Modifier.size(96.dp),
+            modifier = Modifier
+                .size(96.dp)
+                .clickable(enabled = canToggle) {
+                    when (status) {
+                        Status.Stopped -> onStart()
+                        Status.Started -> onStop()
+                        else -> Unit
+                    }
+                },
             shape = CircleShape,
             color = Color(0xFF0A2034),
             contentColor = Color(0xFFEAF6FF),
