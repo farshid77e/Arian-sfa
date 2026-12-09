@@ -1208,30 +1208,26 @@ class MainActivity :
                             }
                         }
                     } else {
-                        // Start FAB (shown when service is stopped and a profile is selected)
-androidx.compose.animation.AnimatedVisibility(
+                        
+AnimatedVisibility(
     visible = !isRemote &&
-        currentServiceStatus == Status.Stopped &&
         dashboardUiState.selectedProfileId != -1L &&
         !isSubScreen,
     enter = scaleIn(),
     exit = scaleOut(),
     modifier = Modifier
-        .align(Alignment.BottomEnd)
-        .padding(bottom = bottomOverlayPadding)
-        .padding(16.dp),
+        .align(Alignment.BottomCenter)
+        .padding(
+            bottom = bottomOverlayPadding +
+                (if (showStatusBar) 66.dp else 10.dp),
+        ),
 ) {
-    FloatingActionButton(
-        onClick = { startService() },
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-    ) {
-        Icon(
-            imageVector = Icons.Default.PlayArrow,
-            contentDescription = stringResource(R.string.action_start),
-        ) 
-                }
-            }
+    NeonConnectionButton(
+        status = currentServiceStatus,
+        onStart = { startService() },
+        onStop = { dashboardViewModel.toggleService() },
+    )
+}
         }
 
         val crashReportUnreadCount by CrashReportManager.unreadCount.collectAsState()
