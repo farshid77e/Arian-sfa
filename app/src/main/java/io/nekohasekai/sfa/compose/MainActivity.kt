@@ -259,9 +259,9 @@ class MainActivity :
             handleIntent(intent)
 
             setContent {
-                Theme {
-                    App()
-                }
+              Theme(darkTheme = true) {
+              App()
+               }
             }
         }
     }
