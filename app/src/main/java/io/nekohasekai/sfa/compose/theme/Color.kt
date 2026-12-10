@@ -1,30 +1,29 @@
-
 package io.nekohasekai.sfa.compose.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Arian VPN - Premium Navy Blue Neon Palette
+// Arian VPN - Obsidian & Neon Mint Palette
 
 // Brand colors
-val SingBoxPrimary = Color(0xFF69C7FF)
-val SingBoxPrimaryDark = Color(0xFF258CCB)
-val SingBoxPrimaryLight = Color(0xFFA8E0FF)
+val SingBoxPrimary = Color(0xFF2FE8BE)
+val SingBoxPrimaryDark = Color(0xFF0E9E84)
+val SingBoxPrimaryLight = Color(0xFF9CFFE8)
 
 // Main dark surfaces
-val AetherBackground = Color(0xFF061321)
-val AetherSurface = Color(0xFF0A1B2B)
-val AetherSurfaceVariant = Color(0xFF10263A)
+val AetherBackground = Color(0xFF04090B)
+val AetherSurface = Color(0xFF081417)
+val AetherSurfaceVariant = Color(0xFF0F2226)
 
 // Text colors
-val AetherText = Color(0xFFEAF6FF)
-val AetherTextMuted = Color(0xFF9AB4CA)
+val AetherText = Color(0xFFE8FFF9)
+val AetherTextMuted = Color(0xFF8FAFA8)
 
 // Borders and outlines
-val AetherOutline = Color(0xFF315570)
-val AetherOutlineVariant = Color(0xFF203D55)
+val AetherOutline = Color(0xFF235551)
+val AetherOutlineVariant = Color(0xFF16332F)
 
 // Log colors
-val LogBlue = Color(0xFF61C1FF)
+val LogBlue = Color(0xFF63F5D1)
 
 // Material You seed color
 val SeedColor = SingBoxPrimary

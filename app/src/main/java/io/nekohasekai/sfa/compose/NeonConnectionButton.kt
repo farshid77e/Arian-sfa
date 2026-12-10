@@ -71,9 +71,9 @@ fun NeonConnectionButton(
 
     val ringBrush = Brush.sweepGradient(
         listOf(
-            Color(0xFF2479B5).copy(alpha = 0.35f),
-            Color(0xFF70D2FF).copy(alpha = glowAlpha),
-            Color(0xFF2479B5).copy(alpha = 0.35f),
+            Color(0xFF0E9E84).copy(alpha = 0.30f),
+            Color(0xFF2FE8BE).copy(alpha = glowAlpha),
+            Color(0xFF0E9E84).copy(alpha = 0.30f),
         ),
     )
 
@@ -83,8 +83,8 @@ fun NeonConnectionButton(
             .background(
                 Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFF52BEFF).copy(
-                            alpha = glowAlpha * 0.25f,
+                        Color(0xFF2FE8BE).copy(
+                            alpha = glowAlpha * 0.28f,
                         ),
                         Color.Transparent,
                     ),
@@ -110,8 +110,8 @@ fun NeonConnectionButton(
                     }
                 },
             shape = CircleShape,
-            color = Color(0xFF0A2034),
-            contentColor = Color(0xFFEAF6FF),
+            color = Color(0xFF06171A),
+            contentColor = Color(0xFFE8FFF9),
             border = BorderStroke(
                 1.dp,
                 MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
@@ -125,7 +125,7 @@ fun NeonConnectionButton(
                 if (isBusy) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(29.dp),
-                        color = Color(0xFF72CEFF),
+                        color = Color(0xFF9CFFE8),
                         strokeWidth = 2.5.dp,
                     )
                 } else {
@@ -137,13 +137,13 @@ fun NeonConnectionButton(
                         },
                         contentDescription = buttonLabel,
                         modifier = Modifier.size(34.dp),
-                        tint = Color(0xFF78D1FF),
+                        tint = Color(0xFF2FE8BE),
                     )
                 }
 
                 Text(
                     text = buttonLabel,
-                    color = Color(0xFFEAF6FF),
+                    color = Color(0xFFE8FFF9),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                 )

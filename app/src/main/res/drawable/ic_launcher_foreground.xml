@@ -6,22 +6,22 @@
 
     <path
         android:pathData="M512,115 L820,225 L790,575 Q735,790 512,910 Q289,790 234,575 L204,225 Z"
-        android:fillColor="#071321"
-        android:strokeColor="#65C5FF"
+        android:fillColor="#05100F"
+        android:strokeColor="#2FE8BE"
         android:strokeWidth="34"
         android:strokeLineJoin="round" />
 
     <path
         android:pathData="M512,300 L730,720 L630,720 L580,620 L444,620 L394,720 L294,720 Z"
-        android:fillColor="#65C5FF" />
+        android:fillColor="#2FE8BE" />
 
     <path
         android:pathData="M470,540 L554,540 L512,445 Z"
-        android:fillColor="#071321" />
+        android:fillColor="#05100F" />
 
     <path
         android:pathData="M420,770 L604,770"
-        android:strokeColor="#65C5FF"
+        android:strokeColor="#2FE8BE"
         android:strokeWidth="22"
         android:strokeLineCap="round" />
 </vector>

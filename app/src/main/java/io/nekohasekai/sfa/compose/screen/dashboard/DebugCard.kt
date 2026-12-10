@@ -29,11 +29,11 @@ fun DebugCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF10263B),
+            containerColor = Color(0xFF0B1A1D),
         ),
         border = BorderStroke(
             1.dp,
-            Color(0xFF244966),
+            Color(0xFF235551),
         ),
         elevation = CardDefaults.cardElevation(
             defaultElevation = 3.dp,
@@ -51,7 +51,7 @@ fun DebugCard(
                     imageVector = Icons.Outlined.BugReport,
                     contentDescription = null,
                     modifier = Modifier.size(22.dp),
-                    tint = Color(0xFF65C5FF),
+                    tint = Color(0xFF2FE8BE),
                 )
 
                 Spacer(modifier = Modifier.width(10.dp))
@@ -60,7 +60,7 @@ fun DebugCard(
                     text = stringResource(R.string.title_debug),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFFEAF5FF),
+                    color = Color(0xFFE8FFF9),
                 )
             }
 
@@ -73,7 +73,7 @@ fun DebugCard(
             ) {
                 Text(
                     text = stringResource(R.string.memory),
-                    color = Color(0xFFA8C1D5),
+                    color = Color(0xFF8FAFA8),
                     style = MaterialTheme.typography.bodyMedium,
                 )
 
@@ -81,7 +81,7 @@ fun DebugCard(
                     text = memory.ifEmpty {
                         stringResource(R.string.loading)
                     },
-                    color = Color(0xFFF2F8FF),
+                    color = Color(0xFFE8FFF9),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -96,7 +96,7 @@ fun DebugCard(
             ) {
                 Text(
                     text = stringResource(R.string.goroutines),
-                    color = Color(0xFFA8C1D5),
+                    color = Color(0xFF8FAFA8),
                     style = MaterialTheme.typography.bodyMedium,
                 )
 
@@ -104,7 +104,7 @@ fun DebugCard(
                     text = goroutines.ifEmpty {
                         stringResource(R.string.loading)
                     },
-                    color = Color(0xFFF2F8FF),
+                    color = Color(0xFFE8FFF9),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
                 )

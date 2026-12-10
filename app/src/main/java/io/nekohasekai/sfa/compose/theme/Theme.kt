@@ -17,15 +17,17 @@ import androidx.core.view.WindowCompat
 private val DarkColorScheme =
     darkColorScheme(
         primary = SingBoxPrimary,
-        onPrimary = Color(0xFF002F4F),
-        primaryContainer = Color(0xFF12456B),
-        onPrimaryContainer = Color(0xFFD0E9FF),
+        onPrimary = Color(0xFF002018),
+        primaryContainer = Color(0xFF0C4A40),
+        onPrimaryContainer = Color(0xFFB8FFEA),
 
         secondary = SingBoxPrimaryLight,
-        onSecondary = Color(0xFF00344F),
+        onSecondary = Color(0xFF00382C),
+        secondaryContainer = Color(0xFF103B34),
+        onSecondaryContainer = Color(0xFFC4FFEF),
 
         tertiary = LogBlue,
-        onTertiary = Color(0xFF00344F),
+        onTertiary = Color(0xFF00281F),
 
         background = AetherBackground,
         onBackground = AetherText,
@@ -35,6 +37,14 @@ private val DarkColorScheme =
 
         surfaceVariant = AetherSurfaceVariant,
         onSurfaceVariant = AetherTextMuted,
+
+        surfaceDim = Color(0xFF04090B),
+        surfaceBright = Color(0xFF1B3238),
+        surfaceContainerLowest = Color(0xFF050D0F),
+        surfaceContainerLow = Color(0xFF081417),
+        surfaceContainer = Color(0xFF0B1A1D),
+        surfaceContainerHigh = Color(0xFF102226),
+        surfaceContainerHighest = Color(0xFF152A2E),
 
         outline = AetherOutline,
         outlineVariant = AetherOutlineVariant,
@@ -47,26 +57,26 @@ private val LightColorScheme =
     lightColorScheme(
         primary = SingBoxPrimaryDark,
         onPrimary = Color.White,
-        primaryContainer = Color(0xFFD3E9FF),
-        onPrimaryContainer = Color(0xFF002F4F),
+        primaryContainer = Color(0xFFC8FCEB),
+        onPrimaryContainer = Color(0xFF00332A),
 
-        secondary = Color(0xFF347EAE),
+        secondary = Color(0xFF1B8F79),
         onSecondary = Color.White,
 
-        tertiary = Color(0xFF397EAC),
+        tertiary = Color(0xFF2A8E7E),
         onTertiary = Color.White,
 
-        background = Color(0xFFF4F8FC),
-        onBackground = Color(0xFF142638),
+        background = Color(0xFFF4FBF9),
+        onBackground = Color(0xFF0F2420),
 
         surface = Color(0xFFFFFFFF),
-        onSurface = Color(0xFF142638),
+        onSurface = Color(0xFF0F2420),
 
-        surfaceVariant = Color(0xFFE7EFF7),
-        onSurfaceVariant = Color(0xFF526B80),
+        surfaceVariant = Color(0xFFE6F3F0),
+        onSurfaceVariant = Color(0xFF4E6B65),
 
-        outline = Color(0xFF7892A8),
-        outlineVariant = Color(0xFFC6D5E3),
+        outline = Color(0xFF72938C),
+        outlineVariant = Color(0xFFC4D9D4),
 
         error = Color(0xFFBA1A1A),
         onError = Color.White,
@@ -82,10 +92,10 @@ data class StatusColors(
 
 private val DarkStatusColors =
     StatusColors(
-        good = Color(0xFF7CB89E),
-        medium = Color(0xFFD3A45E),
-        bad = Color(0xFFDB8A62),
-        info = Color(0xFF8FB4D6),
+        good = Color(0xFF4FE8B4),
+        medium = Color(0xFFE8C063),
+        bad = Color(0xFFFF8F6B),
+        info = Color(0xFF74E6DE),
     )
 
 private val LightStatusColors =

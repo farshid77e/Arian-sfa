@@ -20,10 +20,10 @@ import androidx.compose.ui.unit.dp
 import io.nekohasekai.sfa.R
 import io.nekohasekai.sfa.compose.LineChart
 
-private val TrafficCardSurface = Color(0xFF10263B)
-private val TrafficCardBorder = Color(0xFF244966)
-private val TrafficBlue = Color(0xFF65C5FF)
-private val TrafficMuted = Color(0xFFA8C1D5)
+private val TrafficCardSurface = Color(0xFF0B1A1D)
+private val TrafficCardBorder = Color(0xFF235551)
+private val TrafficBlue = Color(0xFF2FE8BE)
+private val TrafficMuted = Color(0xFF8FAFA8)
 
 @Composable
 fun UploadTrafficCard(
@@ -65,7 +65,7 @@ fun UploadTrafficCard(
                     text = stringResource(R.string.upload),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFFEAF5FF),
+                    color = Color(0xFFE8FFF9),
                 )
             }
 
@@ -75,7 +75,7 @@ fun UploadTrafficCard(
                 text = uplink,
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = Color(0xFFF2F8FF),
+                color = Color(0xFFE8FFF9),
             )
 
             Text(
